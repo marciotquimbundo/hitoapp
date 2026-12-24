@@ -1,0 +1,4 @@
+cred.json
+.session-*
+*.db
+*.mp3
