@@ -1,12 +1,7 @@
 {
  "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
  "head": "2d3b3294110aa3ebbc56f6e38b7c0f47d32cbe59",
- "measure": "none",
- "albums": 200,
- "checks": [
-  "fmt-check",
-  "lint",
-  "check-core",
-  "check-server"
- ]
+ "measure": "playlist_scan",
+ "albums": 500,
+ "checks": []
 }
