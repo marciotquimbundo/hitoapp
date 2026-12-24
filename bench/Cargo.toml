@@ -1,0 +1,11 @@
+[package]
+name = "cover-bench"
+version = "0.0.0"
+edition = "2024"
+[dependencies]
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+jpeg-decoder = { version = "0.3", default-features = false }
+sha2 = "0.10"
+[profile.release]
+lto = "thin"
+[workspace]
