@@ -1,7 +1,12 @@
 {
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "",
- "measure": "smoke",
- "albums": 200,
- "checks": []
+  "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
+  "head": "89f44f51087f0f63f960d1bb773e54ea06f3a7e7",
+  "measure": "none",
+  "albums": 200,
+  "checks": [
+    "web-lint",
+    "test-web",
+    "web-build",
+    "e2e"
+  ]
 }
