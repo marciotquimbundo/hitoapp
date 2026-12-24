@@ -1,7 +1,10 @@
 {
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "",
- "measure": "smoke",
- "albums": 200,
- "checks": []
+  "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
+  "head": "ffcf5e0cfd364d8ab913de6191baa5b638459fcf",
+  "measure": "none",
+  "albums": 200,
+  "checks": [
+    "fmt-check",
+    "check-server"
+  ]
 }
