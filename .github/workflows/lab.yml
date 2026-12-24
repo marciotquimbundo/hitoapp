@@ -12,12 +12,40 @@ jobs:
     runs-on: ubuntu-24.04-arm
     outputs:
       refs: ${{ steps.p.outputs.refs }}
+      measure: ${{ steps.p.outputs.measure }}
+      checks: ${{ steps.p.outputs.checks }}
+      head: ${{ steps.p.outputs.head }}
     steps:
       - uses: actions/checkout@v4
       - id: p
-        run: echo "refs=$(jq -c '[{name:"base",ref:.base}] + (if .head=="" then [] else [{name:"head",ref:.head}] end)' request.json)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "measure=$(jq -r .measure request.json)" >> "$GITHUB_OUTPUT"
+          echo "checks=$(jq -c .checks request.json)" >> "$GITHUB_OUTPUT"
+          echo "head=$(jq -r .head request.json)" >> "$GITHUB_OUTPUT"
+          echo "refs=$(jq -c '[{name:"base",ref:.base}] + (if .head=="" then [] else [{name:"head",ref:.head}] end)' request.json)" >> "$GITHUB_OUTPUT"
+  check:
+    needs: plan
+    if: needs.plan.outputs.checks != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env: { CARGO_BUILD_JOBS: "4" }
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.plan.outputs.checks) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.plan.outputs.head }}" }
+      - uses: ./.github/actions/compiler-cache
+      - if: contains(fromJson('["web-lint","test-web","web-build","contracts","e2e"]'), matrix.target)
+        run: make web-install
+      - run: make ${{ matrix.target }}
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: "evidence-${{ matrix.target }}", path: "apps/web/test-results/\ntest-results/", retention-days: 7 }
   build:
     needs: plan
+    if: needs.plan.outputs.measure != 'none'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
