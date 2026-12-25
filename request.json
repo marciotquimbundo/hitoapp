@@ -1,7 +1,9 @@
 {
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "",
- "measure": "smoke",
- "albums": 200,
- "checks": []
+  "base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6",
+  "head": "8ac0d365a4f1410a343471d536bcf5737b5d04b7",
+  "measure": "none",
+  "albums": 1,
+  "checks": [
+    "check-core"
+  ]
 }
