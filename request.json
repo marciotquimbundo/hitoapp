@@ -1,7 +1,1 @@
-{
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "",
- "measure": "smoke",
- "albums": 200,
- "checks": []
-}
+{"base":"49040ed50f1a8403d50c5d90dd54aed75a05cde6","head":"687728bef23c736314f7090655bc53f44d677b0b","measure":"none","albums":200,"checks":["fmt-check","lint","check-core","check-server","check-playback","check-plugins","check-community","desktop","e2e"]}
