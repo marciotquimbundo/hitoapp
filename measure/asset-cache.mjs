@@ -1,22 +1,22 @@
 import { spawn } from 'node:child_process'; import fs from 'node:fs'; import net from 'node:net'; import http from 'node:http'; import path from 'node:path'; import os from 'node:os';
-const [, , mode, netName, cpuS, samplesS, pagesS] = process.argv; const sleep = ms => new Promise(r => setTimeout(r, ms));
+const [, , mode, netName, cpuS, samplesS, pagesS, only] = process.argv; const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ORIGIN = 'http://localhost:19000', PORT = { base: { a: 18080, b: 18082 }, head: { a: 18081, b: 18083 } };
 const NETS = { none: { downKbps: 0, upKbps: 0, rtt: 0 }, lte: { downKbps: 9000, upKbps: 5000, rtt: 60 }, f3g: { downKbps: 1600, upKbps: 750, rtt: 150 }, slow: { downKbps: 400, upKbps: 400, rtt: 400 } };
 const cookie = fs.readFileSync('rig/.session-18080', 'utf8').trim(); const APP_JS = fs.statSync('web-base-b/assets/app.js').size;
 function shaper(port) {
-  const cfg = { target: 0, ...NETS.none }, stats = { down: 0 }, free = { down: 0, up: 0 }, socks = new Set(); let blocked = false;
-  const pipe = (src, dst, dir, first) => {
+  const cfg = { target: 0, ...NETS.none }, stats = { down: 0, app: 0 }, free = { down: 0, up: 0 }, socks = new Set(); let blocked = false;
+  const pipe = (src, dst, dir, first, conn) => {
     const q = []; let busy = false, ended = false; const t0 = performance.now() + (first ? cfg.rtt : 0);
     const pump = async () => {
       if (busy) return; busy = true;
       while (q.length) { const { b, at } = q.shift(); const kbps = cfg[dir + 'Kbps'], rtt = cfg.rtt;
         for (let o = 0; o < b.length; o += 1400) { const p = b.subarray(o, o + 1400); let when = Math.max(at, performance.now());
           if (kbps) { const s = Math.max(free[dir], at - rtt / 2, performance.now() - rtt / 2); free[dir] = s + p.length * 8 / kbps; when = free[dir] + rtt / 2; }
-          const w = when - performance.now(); if (w > 1) await sleep(w); if (dst.destroyed) return; dst.write(p); if (dir === 'down') stats.down += p.length; } }
+          const w = when - performance.now(); if (w > 1) await sleep(w); if (dst.destroyed) return; dst.write(p); if (dir === 'down') { stats.down += p.length; if (conn.app) stats.app += p.length; } } }
       busy = false; if (ended) dst.end(); src.resume(); };
-    src.on('data', b => { q.push({ b, at: Math.max(performance.now(), t0) + cfg.rtt / 2 }); if (q.length > 64) src.pause(); pump(); });
+    src.on('data', b => { if (dir === 'up' && b.toString('latin1', 0, 4) === 'GET ') conn.app = b.toString('latin1', 4, 18) === '/assets/app.js'; q.push({ b, at: Math.max(performance.now(), t0) + cfg.rtt / 2 }); if (q.length > 64) src.pause(); pump(); });
     src.on('end', () => { ended = true; if (!busy) dst.end(); }); };
-  const srv = net.createServer({ allowHalfOpen: true }, c => { if (blocked) return void c.destroy(); const u = net.connect(cfg.target, '127.0.0.1'); c.setNoDelay(true); u.setNoDelay(true); socks.add(c); socks.add(u); pipe(c, u, 'up', true); pipe(u, c, 'down', false);
+  const srv = net.createServer({ allowHalfOpen: true }, c => { if (blocked) return void c.destroy(); const u = net.connect(cfg.target, '127.0.0.1'); c.setNoDelay(true); u.setNoDelay(true); socks.add(c); socks.add(u); const conn = { app: false }; pipe(c, u, 'up', true, conn); pipe(u, c, 'down', false, conn);
     let done = false; const kill = () => { if (done) return; done = true; socks.delete(c); socks.delete(u); c.destroy(); u.destroy(); }; c.on('error', kill); u.on('error', kill); c.on('close', kill); u.on('close', () => setTimeout(kill, cfg.rtt + 200)); });
   const drop = async () => { blocked = true; for (const s of [...socks]) s.destroy(); await sleep(50); blocked = false; free.down = free.up = 0; };
   return new Promise(r => srv.listen(port, '127.0.0.1', () => r({ cfg, stats, drop })));
@@ -47,16 +47,18 @@ async function tab(b, { cpu = 1, selector, signedIn, origin = ORIGIN }) {
 }
 const PAGES = { signin: { url: '/', selector: 'input[type=password]' }, home: { url: '/home', selector: '#app h1', signedIn: true } };
 if (mode === 'time') {
-  const sh = await shaper(19000), cpu = Number(cpuS), pages = pagesS.split('.'), out = fs.createWriteStream(`results/${netName}-${cpu}x-${pagesS}.jsonl`); const shape = n => Object.assign(sh.cfg, NETS[n]);
+  const sh = await shaper(19000), cpu = Number(cpuS), pages = pagesS.split('.'), out = fs.createWriteStream(`results/${netName}-${cpu}x-${pagesS}${only ? '-' + only : ''}.jsonl`); const shape = n => Object.assign(sh.cfg, NETS[n]);
   for (let i = 0; i < Number(samplesS); i++) for (const page of pages) for (const variant of i % 2 ? ['head', 'base'] : ['base', 'head']) {
-    const P = PAGES[page]; const row = (phase, usable, bytes, t) => out.write(JSON.stringify({ net: netName, cpu, page, phase, variant, i, usable, bytes, load: +os.loadavg()[0].toFixed(1), app: [...t.reqs.values()].filter(r => r.url.startsWith('/assets/')).map(r => [r.url.split('?')[0].slice(8), r.from, r.wire, r.fail].join(':')) }) + '\n');
-    let b = await launch(); sh.cfg.target = PORT[variant].a;
+    const P = PAGES[page]; const row = (phase, usable, bytes, t, extra = {}) => out.write(JSON.stringify({ ...extra, net: netName, cpu, page, phase, variant, i, usable, bytes, load: +os.loadavg()[0].toFixed(1), app: [...t.reqs.values()].filter(r => r.url.startsWith('/assets/')).map(r => [r.url.split('?')[0].slice(8), r.from, r.wire, r.fail].join(':')) }) + '\n');
+    let b; sh.cfg.target = PORT[variant].a;
+    if (only !== 'dropped') {
+    b = await launch();
     const visit = async (phase, network, throttle) => { shape(network); const t = await tab(b, { ...P, cpu: throttle }); const d0 = sh.stats.down; await t.start(P.url); const u = await t.usable(); const bytes = sh.stats.down - d0; if (phase) row(phase, u, bytes, t); shape('none'); await t.idle(); await t.close(); };
     await visit('first', netName, cpu); await visit(null, 'none', 1); await visit('repeat', netName, cpu);
     sh.cfg.target = PORT[variant].b; await sh.drop(); await visit('deploy', netName, cpu);
     sh.cfg.target = PORT[variant].a; await sh.drop(); await visit('rollback', netName, cpu); await b.close();
-    b = await launch(); shape(netName); const t = await tab(b, { ...P, cpu }); await t.start(P.url); const half = () => [...t.reqs.values()].some(r => r.url.startsWith('/assets/app.js') && r.got >= APP_JS / 2); const w0 = performance.now(); while (!half() && performance.now() - w0 < 120000) await sleep(2);
-    await sh.drop(); await sleep(200); const d0 = sh.stats.down; await t.reload(); const u = await t.usable(); row('dropped', u, sh.stats.down - d0, t); shape('none'); await b.close();
+    }
+    b = await launch(); shape(netName); const t = await tab(b, { ...P, cpu }); sh.stats.app = 0; await t.start(P.url); const w0 = performance.now(); while (sh.stats.app < APP_JS / 2 && performance.now() - w0 < 120000) await sleep(1); const cutAt = sh.stats.app; await sh.drop(); await sleep(200); const d0 = sh.stats.down; sh.stats.app = 0; await t.reload(); const u = await t.usable(); row('dropped', u, sh.stats.down - d0, t, { cutAt, appAfter: sh.stats.app }); shape('none'); await b.close();
   }
   await new Promise(r => out.end(r)); console.log('timed', netName, cpu + 'x', samplesS, 'load', os.loadavg()[0].toFixed(1)); process.exit(0);
 }

@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [checks, none 1 40 signin]
+        case: [none 1 9 signin.home dropped, lte 1 7 signin.home dropped, f3g 1 7 signin.home dropped, slow 1 3 signin.home dropped]
     env: { CASE: "${{ matrix.case }}" }
     steps:
       - uses: actions/checkout@v4
