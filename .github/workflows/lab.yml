@@ -26,5 +26,6 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: "${{ matrix.v == 'base' && '49040ed50f1a8403d50c5d90dd54aed75a05cde6' || '687728bef23c736314f7090655bc53f44d677b0b' }}" }
       - uses: ./.github/actions/compiler-cache
-      - run: make web-install >/dev/null 2>&1; make e2e > /tmp/e2e.log 2>&1; echo "exit $?"; grep -E "✘|[0-9]+ (failed|passed|flaky)" /tmp/e2e.log | cut -c1-200 | sed 's/^/E2E ${{ matrix.v }} ${{ matrix.n }}: /'
+      - run: |
+          make web-install >/dev/null 2>&1; make e2e > /tmp/e2e.log 2>&1; echo "exit $?"; grep -E "✘|[0-9]+ (failed|passed|flaky)" /tmp/e2e.log | cut -c1-200 | sed 's/^/E2E ${{ matrix.v }} ${{ matrix.n }}: /'
         shell: bash --noprofile --norc {0}
