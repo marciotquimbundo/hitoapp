@@ -14,7 +14,7 @@ def clone(k, lib, where, relwhere):
         def e(x):
             if x in ids: return f'{x}||{s}'
             if x == 'library_id': return f"'{lib}'"
-            if x == 'relative_path': return f"json_insert(relative_path,'$[#]',{s})"
+            if x == 'relative_path': return f"json_quote(json_extract(relative_path,'$')||{s})"
             if x in ('artist', 'album_artist', 'credit_label') or (x == 'name' and 'credited' in t): return f'{x}||{name}'
             if x == 'credit_key': return f'{x}||lower({name})'
             return x
