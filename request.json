@@ -1,7 +1,1 @@
-{
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "",
- "measure": "smoke",
- "albums": 200,
- "checks": []
-}
+{"base":"49040ed50f1a8403d50c5d90dd54aed75a05cde6","head":"63cb3d1d5a877607488b3d7aeec092e542244709","measure":"none","albums":10,"checks":["check-core CORE_PACKAGES=\"-p hito-core --lib artist_page -- --nocapture\""]}
