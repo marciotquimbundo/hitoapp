@@ -68,6 +68,11 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        clones: [0, 9]
+    env: { CLONES: "${{ matrix.clones }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -77,4 +82,4 @@ jobs:
       - run: bash measure/run.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: results, path: results/, retention-days: 14 }
+        with: { name: "results-${{ matrix.clones }}", path: results/, retention-days: 14 }

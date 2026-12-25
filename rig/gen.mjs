@@ -14,7 +14,7 @@ const frame = (id, text) => { const p = Buffer.concat([Buffer.from([3]), Buffer.
 let n = 0;
 for (let a = 0; a < ALBUMS; a++) {
   const artistNo = Math.floor(a / 2);
-  const artist = `${cap(w(artistNo))} ${cap(w(artistNo * 7 + 3))} ${artistNo}`;
+  const artist = a < 100 ? 'Prolific 1000' : a < 130 ? 'Prolific 300' : a < 140 ? 'Prolific 100' : `${cap(w(artistNo))} ${cap(w(artistNo * 7 + 3))} ${artistNo}`;
   const album = `${cap(w(a * 5 + 1))} ${cap(w(a * 3 + 2))} ${a}`;
   const dir = `${out}/${String(a % 100).padStart(2, '0')}/${artist}/${album}`;
   mkdirSync(dir, { recursive: true });

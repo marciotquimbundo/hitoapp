@@ -1,7 +1,7 @@
 #!/bin/bash
 # Starts base (18080) and, if built, head (18081) on the same synthetic library, then runs measure/<name>.sh
 set -euo pipefail
-cd "$(dirname "$0")/.."; mkdir -p results; M=$(jq -r .measure request.json); A=$(jq -r .albums request.json)
+cd "$(dirname "$0")/.."; mkdir -p results; M=$(jq -r .measure request.json); A=$(jq -r .albums request.json); export A
 docker volume create music >/dev/null; mkdir -p seed; chmod 777 seed
 docker run --rm --entrypoint sh -v $PWD/seed:/s hito-lab:base -c "ffmpeg -loglevel error -y -f lavfi -i anoisesrc=d=$((A*11)):c=pink:r=22050:a=0.5:seed=7 -ac 1 -c:a libmp3lame -b:a 8k -reservoir 0 -write_xing 0 -id3v2_version 0 /s/noise.mp3"
 docker run --rm -v $PWD:/w:ro -v music:/music node:22-bookworm-slim sh -c "mkdir -p /music/Big && node /w/rig/gen.mjs /music/Big /w/seed/noise.mp3 $A && echo '{\"version\":1,\"directories\":[{\"id\":\"big\",\"name\":\"Big\",\"root\":\"/music/Big\"}]}' > /music/storage.json && chmod -R a+rX /music"
