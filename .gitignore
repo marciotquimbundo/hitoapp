@@ -2,3 +2,5 @@ cred.json
 .session-*
 *.db
 *.mp3
+prof-*
+results/

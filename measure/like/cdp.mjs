@@ -37,10 +37,10 @@ const INSTRUMENT = `(() => {
 })();`;
 export async function launch({ width = 1440, height = 900, mobile = false, cpu = 1, args = [] } = {}) {
   const dir = mkdtempSync(path.join(D, 'prof-'));
-  const chrome = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info', `--window-size=${width},${height}`, ...args, 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--remote-debugging-port=0', `--user-data-dir=${dir}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-extensions', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--enable-precise-memory-info', `--window-size=${width},${height}`, ...args, 'about:blank'], { stdio: 'ignore' });
   const pf = path.join(dir, 'DevToolsActivePort');
-  for (let i = 0; i < 200 && !existsSync(pf); i++) await sleep(50);
-  await sleep(100);
+  for (let i = 0; i < 1200 && !(existsSync(pf) && readFileSync(pf, 'utf8').includes('\n')); i++) await sleep(50);
+  await sleep(300);
   const port = readFileSync(pf, 'utf8').split('\n')[0];
   let list; for (let i = 0; !list?.some((t) => t.type === 'page') && i < 50; i++) { try { list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json(); } catch { await sleep(200); } }
   const ws = new WebSocket(list.find((t) => t.type === 'page').webSocketDebuggerUrl);
