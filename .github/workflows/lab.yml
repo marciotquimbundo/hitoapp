@@ -68,13 +68,21 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [real50, wav1000, tiny, slow, first, safety]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { path: images }
       - run: |
-          for d in images/image-*; do n=${d##*image-}; l=$(gunzip -c $d/image.tar.gz | docker load | sed 's/.*: //'); docker tag "$l" hito-lab:$n; done; docker images
-      - run: bash measure/run.sh
+          for d in images/image-*; do n=${d##*image-}; l=$(gunzip -c $d/image.tar.gz | docker load | sed 's/.*: //'); docker tag "$l" hito-lab:$n; done; rm -r images; docker images
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - if: matrix.case == 'safety'
+        run: sudo apt-get install -y -qq nfs-kernel-server bindfs xfsprogs btrfs-progs dosfstools >/dev/null && sudo systemctl start nfs-kernel-server
+      - run: bash measure/rescan.sh
+        env: { CASE: "${{ matrix.case }}" }
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: results, path: results/, retention-days: 14 }
+        with: { name: "results-${{ matrix.case }}", path: results/, retention-days: 14 }

@@ -1,12 +1,7 @@
 {
   "base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6",
   "head": "741be29cc58e8e5f767b6bfa887c87fb2b6557b3",
-  "measure": "none",
+  "measure": "rescan",
   "albums": 1,
-  "checks": [
-    "fmt-check",
-    "lint",
-    "check-core",
-    "check-server"
-  ]
+  "checks": []
 }
