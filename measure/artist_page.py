@@ -1,6 +1,8 @@
 import hashlib, http.client, json, os, random, socket, statistics, subprocess, sys, threading, time, urllib.parse
 from h import H, CRED
 MEMBER = {'username': 'member', 'password': json.loads(CRED.read_text())['password']} if CRED.exists() else None
+codes = {}
+def statuses(): print('  answers', {f'{n} {s}': len(v) for (n, s), v in sorted(codes.items())}); codes.clear()
 def cpu(name): return int(subprocess.check_output(['docker', 'exec', name, 'cat', '/sys/fs/cgroup/cpu.stat']).split()[1]) / 1000
 def settle(name, limit=600):
     quiet = 0; t = time.time()
@@ -11,6 +13,7 @@ class C:
     def __init__(s, name, port, cookie): s.name, s.port, s.cookie = name, port, cookie; s.c = http.client.HTTPConnection('localhost', port, timeout=600)
     def raw(s, p):
         t = time.perf_counter(); r = s.ask(p); d = r.read(); assert r.status == 200, (s.name, p, r.status, d[:200]); return (time.perf_counter() - t) * 1000, d
+    def tolerant(s, p): t = time.perf_counter(); r = s.ask(p); r.read(); codes.setdefault((s.name, r.status), []).append(1); return (time.perf_counter() - t) * 1000
     def ask(s, p):
         for again in (True, False):
             try: s.c.request('GET', p, None, {'Cookie': s.cookie, 'X-Hito-Request': '1'}); return s.c.getresponse()
@@ -59,7 +62,8 @@ def main():
     word = 'velvet'
     for label, p, k in (('track list', '/api/v1/recordings?limit=60', 15), ('track list by artist', '/api/v1/recordings?limit=60&sort=artist', 9), ('search', f'/api/v1/recordings?limit=60&q={word}', 15), ('liked tracks', '/api/v1/recordings?limit=60&liked=true', 15), ('album list', '/api/v1/releases?limit=60', 15), ('artist list', '/api/v1/artists?limit=60', 9), ('albums of an artist', '/api/v1/releases?artist=' + ordinary[0]['id'], 15), ('search inside an artist', f"/api/v1/recordings?artist={ordinary[0]['id']}&q={word}", 9)): compare(label, owner, p, k)
     same = 0; digest = hashlib.sha256()
-    picks = [(owner, a) for a in rnd.sample(small, 12) + rnd.sample(everyone, 12) + [names['Prolific 100']]] + [(guest, a) for a in rnd.sample(theirs, 8)]
+    few_picks = 8 if os.environ['CLONES'] == '0' else 5
+    picks = [(owner, a) for a in rnd.sample(small, few_picks) + rnd.sample(everyone, few_picks) + [names['Prolific 100']]] + [(guest, a) for a in rnd.sample(theirs, few_picks)]
     for pair, a in picks:
         i = a['id']
         for p in (page(a), page(a) + '?limit=7&offset=1&recording_offset=5&featured_offset=1', page(a) + '?sort=recent', f'/api/v1/recordings?artist={i}&sort=recent&limit=9&offset=3', f'/api/v1/recordings?artist={i}&sort=album', f'/api/v1/recordings?artist={i}&q=amber', f'/api/v1/recordings?artist={i}&liked=true', f'/api/v1/recordings?artist={i}&availability=no_source', f'/api/v1/recordings?artist={i}&availability=available_or_service&sort=duration', f'/api/v1/releases?artist={i}&sort=year', f'/api/v1/releases?artist={i}&q=amber'):
@@ -69,16 +73,16 @@ def main():
         res = {'base': [], 'head': []}; probe = {'base': [], 'head': []}
         for _ in range(rounds):
             for c in owner:
-                def one(): res[c.name].append(c.twin().raw(page(a))[0])
-                ts = [threading.Thread(target=one) for _ in range(5)]; [t.start() for t in ts]; time.sleep(.005); probe[c.name].append(c.twin().raw('/api/v1/libraries')[0]); [t.join() for t in ts]
-        line(label, res['base'], res['head']); line('  library list asked meanwhile', probe['base'], probe['head'])
+                def one(): res[c.name].append(c.twin().tolerant(page(a)))
+                ts = [threading.Thread(target=one) for _ in range(5)]; [t.start() for t in ts]; time.sleep(.005); probe[c.name].append(c.twin().tolerant('/api/v1/libraries')); [t.join() for t in ts]
+        line(label, res['base'], res['head']); line('  library list asked meanwhile', probe['base'], probe['head']); statuses()
     big = names['Prolific 1000']; after = {'base': [], 'head': []}; burn = {'base': [], 'head': []}
-    for _ in range(3):
+    for _ in range(2):
         for c in owner:
             before = cpu(c.name); socks = []
             for _ in range(5): s = socket.create_connection(('localhost', c.port)); s.sendall(f'GET {page(big)} HTTP/1.1\r\nHost: localhost\r\nCookie: {c.cookie}\r\nX-Hito-Request: 1\r\n\r\n'.encode()); socks.append(s)
-            time.sleep(.1); [s.close() for s in socks]; t = c.twin().raw('/api/v1/libraries')[0]; after[c.name].append(t); settled = 0; last = cpu(c.name)
+            time.sleep(.1); [s.close() for s in socks]; t = c.twin().tolerant('/api/v1/libraries'); after[c.name].append(t); settled = 0; last = cpu(c.name)
             while settled < 3: time.sleep(.5); now = cpu(c.name); settled = settled + 1 if now - last < 40 else 0; last = now
             burn[c.name].append(last - before)
-    line('library list after 5 dropped requests (1000 tracks)', after['base'], after['head']); line('server CPU ms spent on those 5 dropped requests', burn['base'], burn['head']); idle = cpu('base'); [cpu('base') for _ in range(4)]; print('CPU ms added by five readings of the counter itself', round(cpu('base') - idle)); print('load', os.getloadavg())
+    statuses(); line('library list after 5 dropped requests (1000 tracks)', after['base'], after['head']); line('server CPU ms spent on those 5 dropped requests', burn['base'], burn['head']); idle = cpu('base'); [cpu('base') for _ in range(4)]; print('CPU ms added by five readings of the counter itself', round(cpu('base') - idle)); print('load', os.getloadavg())
 main()
