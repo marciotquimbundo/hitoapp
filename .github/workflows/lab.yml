@@ -1,0 +1,59 @@
+name: iPhone next track lab
+on:
+  push:
+    branches: ["lab-ios-*"]
+permissions:
+  contents: read
+jobs:
+  kit:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: 151fd245f51e2e4e62401bb1051bde224319bbf7 }
+      - run: cd apps/ios/HitoKit && swift test
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - { name: base, ref: 49040ed50f1a8403d50c5d90dd54aed75a05cde6 }
+          - { name: head, ref: 151fd245f51e2e4e62401bb1051bde224319bbf7 }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: lab }
+      - uses: actions/checkout@v4
+        with: { path: app, ref: "${{ matrix.ref }}" }
+      - name: Build the app as it ships
+        run: |
+          xcodebuild -version
+          xcodebuild -project app/apps/ios/Hito.xcodeproj -scheme Hito -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E "warning:|error:|BUILD" | sort -u
+      - name: Build it again with the measuring harness
+        run: |
+          set -o pipefail
+          python3 lab/patch.py app
+          cp lab/LabHarness.swift app/apps/ios/Hito/
+          xcodebuild -project app/apps/ios/Hito.xcodeproj -scheme Hito -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD"
+          mkdir -p out && cp -R dd/Build/Products/Debug-iphonesimulator/Hito.app out/ && tar -cf ${{ matrix.name }}.tar -C out Hito.app
+      - uses: actions/upload-artifact@v4
+        with: { name: "app-${{ matrix.name }}", path: "${{ matrix.name }}.tar" }
+  measure:
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [slow, outage, dead, scrub, stuck]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: tars, merge-multiple: true }
+      - run: |
+          for ref in base head; do mkdir -p apps/$ref && tar -xf tars/$ref.tar -C apps/$ref; done
+          ./measure.sh ${{ matrix.scenario }} 3
+          echo "--- server"; cat server-${{ matrix.scenario }}.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "result-${{ matrix.scenario }}", path: "*-${{ matrix.scenario }}.*" }
