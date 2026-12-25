@@ -42,7 +42,7 @@ jobs:
       - run: make ${{ matrix.target }}
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: { name: "evidence-${{ matrix.target }}", path: "apps/web/test-results/\ntest-results/", retention-days: 7 }
+        with: { name: "evidence-${{ strategy.job-index }}", path: "apps/web/test-results/\ntest-results/", retention-days: 7 }
   build:
     needs: plan
     if: needs.plan.outputs.measure != 'none'

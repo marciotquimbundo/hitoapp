@@ -1,7 +1,12 @@
 {
   "base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6",
-  "head": "741be29cc58e8e5f767b6bfa887c87fb2b6557b3",
-  "measure": "rescan",
+  "head": "100154f8980aae153e3766eee1e2331bd0711f4a",
+  "measure": "none",
   "albums": 1,
-  "checks": []
+  "checks": [
+    "fmt-check",
+    "lint",
+    "check-core CORE_PACKAGES='-p hito-core -p hito-audio -p hito-testkit -p hito-metadata-musicbrainz -p hito-remote-audio --no-fail-fast'",
+    "check-server SERVER_PACKAGES='-p hito-server --no-fail-fast'"
+  ]
 }
