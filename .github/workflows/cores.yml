@@ -1,7 +1,7 @@
-name: sqlite cores small
+name: sqlite cores gap
 on:
   push:
-    branches: ["10wh-lab-sqlite-cores-small"]
+    branches: ["10wh-lab-sqlite-cores-gap"]
 permissions:
   contents: read
   actions: read
@@ -16,23 +16,16 @@ jobs:
       fail-fast: false
       matrix:
         case:
-          - { script: load, args: "'recordings?limit=50' home 'releases?limit=50' 'artists?limit=20' 'recordings?limit=50&q=amber'", id: small-all }
-          - { script: gap, args: "", id: small-gap }
-          - { script: bad, args: "memory '[[\"base\",\"base\",0],[\"off\",\"off\",0],[\"off16\",\"off\",4000],[\"off64\",\"off\",16000]]'", id: small-memory }
-          - { script: bad, args: "write '[[\"base\",\"base\",0],[\"off\",\"off\",0],[\"off16\",\"off\",4000]]'", id: small-write }
-          - { script: bad, args: "smallcpu '[[\"base\",\"base\",0],[\"off\",\"off\",0],[\"off16\",\"off\",4000]]'", id: small-cpu }
-          - { script: bad, args: "first '[[\"base\",\"base\",0],[\"off\",\"off\",0],[\"off16\",\"off\",4000]]'", id: small-first }
-          - { script: bad, args: "scan '[[\"base\",\"base\",0],[\"off\",\"off\",0]]'", id: small-scan }
+          - { script: gap, args: "", id: gap-200, lib: lib-200 }
+          - { script: gap, args: "", id: gap-5000, lib: lib-5000 }
     env: { ALBUMS: "200" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: images, pattern: "image-*", run-id: 51725703208, github-token: "${{ github.token }}" }
-      - uses: actions/download-artifact@v4
-        with: { name: lib-200, path: lib, run-id: 51725703208, github-token: "${{ github.token }}" }
+        with: { name: "${{ matrix.case.lib }}", path: lib, run-id: 51725703208, github-token: "${{ github.token }}" }
       - env: { CASE: "${{ matrix.case.script }}.sh ${{ matrix.case.args }}" }
         run: |
-          for d in images/image-*; do n=${d##*image-}; l=$(gunzip -c $d/image.tar.gz | docker load | sed 's/.*: //'); docker tag "$l" hito-lab:$n; done; rm -rf images; mkdir -p results
+          mkdir -p results
           set -o pipefail; eval "bash measure/$CASE" 2>&1 | tee results/${{ matrix.case.id }}.txt
       - if: always()
         uses: actions/upload-artifact@v4
