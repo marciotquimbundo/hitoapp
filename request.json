@@ -1,12 +1,13 @@
 {
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "2d3b3294110aa3ebbc56f6e38b7c0f47d32cbe59",
+ "base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6",
+ "head": "5169027497ff56b056ceaff38084ac97594e0318",
  "measure": "none",
  "albums": 200,
  "checks": [
   "fmt-check",
   "lint",
   "check-core",
-  "check-server"
+  "check-server",
+  "check-plugins"
  ]
 }
