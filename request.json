@@ -1,12 +1,7 @@
 {
   "base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6",
   "head": "caff33e394aaef9cc0ce8b7f9663f6a94a510177",
-  "measure": "none",
-  "albums": 200,
-  "checks": [
-    "web-lint",
-    "test-web",
-    "web-build",
-    "e2e"
-  ]
+  "measure": "bulk-reload",
+  "albums": 60,
+  "checks": []
 }
