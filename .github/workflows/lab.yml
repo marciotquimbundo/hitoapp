@@ -1,80 +1,22 @@
-name: 10WH lab
+name: sqlite cores test
 on:
   push:
-    branches: [10wh-lab, "10wh-lab-*"]
+    branches: ["10wh-lab-sqlite-cores-red"]
 permissions:
   contents: read
-concurrency:
-  group: ${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  plan:
+  test:
     runs-on: ubuntu-24.04-arm
-    outputs:
-      refs: ${{ steps.p.outputs.refs }}
-      measure: ${{ steps.p.outputs.measure }}
-      checks: ${{ steps.p.outputs.checks }}
-      head: ${{ steps.p.outputs.head }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - id: p
-        run: |
-          echo "measure=$(jq -r .measure request.json)" >> "$GITHUB_OUTPUT"
-          echo "checks=$(jq -c .checks request.json)" >> "$GITHUB_OUTPUT"
-          echo "head=$(jq -r .head request.json)" >> "$GITHUB_OUTPUT"
-          echo "refs=$(jq -c '[{name:"base",ref:.base}] + (if .head=="" then [] else [{name:"head",ref:.head}] end)' request.json)" >> "$GITHUB_OUTPUT"
-  check:
-    needs: plan
-    if: needs.plan.outputs.checks != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    env: { CARGO_BUILD_JOBS: "4" }
-    strategy:
-      fail-fast: false
-      matrix:
-        target: ${{ fromJson(needs.plan.outputs.checks) }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ needs.plan.outputs.head }}" }
-      - uses: ./.github/actions/compiler-cache
-      - if: contains(fromJson('["web-lint","test-web","web-build","contracts","e2e"]'), matrix.target)
-        run: make web-install
-      - run: make ${{ matrix.target }}
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with: { name: "evidence-${{ matrix.target }}", path: "apps/web/test-results/\ntest-results/", retention-days: 7 }
-  build:
-    needs: plan
-    if: needs.plan.outputs.measure != 'none'
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    strategy:
-      matrix:
-        v: ${{ fromJson(needs.plan.outputs.refs) }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.v.ref }}" }
-      - id: c
-        uses: actions/cache@v4
-        with: { path: /tmp/image, key: "image-arm64-${{ matrix.v.ref }}" }
-      - if: steps.c.outputs.cache-hit != 'true'
-        run: |
-          sed -i 's/--release -j 2/--release -j 4/' docker/server.Dockerfile
-          docker build -f docker/server.Dockerfile --target runtime -t hito-lab:${{ matrix.v.name }} .
-          mkdir -p /tmp/image && docker save hito-lab:${{ matrix.v.name }} | gzip -1 > /tmp/image/image.tar.gz
-      - uses: actions/upload-artifact@v4
-        with: { name: "image-${{ matrix.v.name }}", path: /tmp/image/image.tar.gz, retention-days: 3, compression-level: 0 }
-  measure:
-    needs: build
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { path: images }
+        with: { repository: marciotquimbundo/hitoapp, ref: perf/sqlite-cores, fetch-depth: 5 }
       - run: |
-          for d in images/image-*; do n=${d##*image-}; l=$(gunzip -c $d/image.tar.gz | docker load | sed 's/.*: //'); docker tag "$l" hito-lab:$n; done; docker images
-      - run: bash measure/run.sh
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: results, path: results/, retention-days: 14 }
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg pkg-config libdbus-1-dev >/dev/null; cargo --version; rustc --version
+          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0 CARGO_TARGET_DIR=/tmp/t
+          T="cargo test --locked -p hito-core --lib store::tests"
+          git checkout -q 88f7083e415043c0543129efe0be18cb0a71152c; echo "== red: test only"; $T 2>&1 | tail -25 || true
+          git checkout -q perf/sqlite-cores 2>/dev/null || git checkout -q -; git log --oneline -1
+          echo "== green: same target folder, config changed only"; $T 2>&1 | tail -12
+          strings $(ls -t /tmp/t/debug/deps/hito_core-* | grep -v '\.' | head -1) | grep -cx ENABLE_MEMORY_MANAGEMENT || true
+          echo "== community and plugin config reach the same flag"; cargo config get env 2>/dev/null || grep -A2 env .cargo/config.toml
