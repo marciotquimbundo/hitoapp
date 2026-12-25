@@ -12,7 +12,7 @@ jobs:
       - name: Choose the newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version && uname -m
       - uses: actions/checkout@v4
-        with: { ref: bf837e067b7c5bbaa41d1fe4d5aedf6ef4c63b0e }
+        with: { ref: 1872078ec2dcb70fb9afef8b330513fba29ba3e1 }
       - run: cd apps/ios/HitoKit && swift test
   build:
     runs-on: macos-15-intel
@@ -21,7 +21,7 @@ jobs:
       matrix:
         include:
           - { name: base, ref: 49040ed50f1a8403d50c5d90dd54aed75a05cde6 }
-          - { name: head, ref: bf837e067b7c5bbaa41d1fe4d5aedf6ef4c63b0e }
+          - { name: head, ref: 1872078ec2dcb70fb9afef8b330513fba29ba3e1 }
     steps:
       - name: Choose the newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version && uname -m
