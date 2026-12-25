@@ -7,7 +7,7 @@ const push = async (v, actions) => { for (let i = 0; i < actions.length; i += 10
 const proxies = {};
 if (KIND === 'drop') for (const v of ['base', 'head']) { const open = new Set(); const p = proxies[v] = { down: false, cut() { p.down = true; for (const s of open) s.destroy(); open.clear(); } };
   net.createServer((a) => { if (p.down) return a.destroy(); const b = net.connect(ports[v] + 10000, '127.0.0.1'); open.add(a).add(b); let sync = false; for (const [x, y] of [[a, b], [b, a]]) { x.on('error', () => {}); x.on('close', () => { y.destroy(); open.delete(x); }); }
-    a.on('data', (d) => { sync = d.includes('POST /api/v1/sync'); b.write(d); }); b.on('data', (d) => { if (sync && p.reply) { const f = p.reply; p.reply = undefined; f(); return; } a.write(d); }); }).listen(ports[v], '127.0.0.1'); }
+    a.on('data', (d) => { if (/^(GET|POST) /.test(d.toString('latin1', 0, 5))) sync = d.includes('POST /api/v1/sync'); if (p.lose && d.toString('latin1').toLowerCase().includes('x-inertia-partial-data: playlists')) { const f = p.lose; p.lose = undefined; f(); return; } b.write(d); }); b.on('data', (d) => { if (sync && p.reply) { const f = p.reply; p.reply = undefined; f(); return; } a.write(d); }); }).listen(ports[v], '127.0.0.1'); }
 await sleep(300);
 const target = (await api('base', '/playlists')).find((p) => p.kind === 'local' && p.name.startsWith('A target list')).id;
 const tracks = (await api('base', '/recordings?limit=200')).items.map((t) => t.id);
@@ -29,7 +29,7 @@ const inPage = ({ go, seen, gap, next, done, vanish, real }) => new Promise((res
       when(() => (done.path ? location.pathname === done.path && !!document.querySelector(done.css) : !!document.querySelector(`button[aria-label=${CSS.escape('Unl' + like.slice(1))}]`)), () => { out.done = now(); resolve(out); }); }, gap); });
 });
 async function sample(v, { action, n, gap = 0, cpu = 1, cut }) {
-  const base = `http://localhost:${ports[v]}`; if (proxies[v]) proxies[v].down = false;
+  const base = `http://localhost:${ports[v]}`; if (proxies[v]) Object.assign(proxies[v], { down: false, reply: undefined, lose: undefined });
   const old = (await api(v, `/playlists/${target}`)).entries; if (old.length) await push(v, old.map((e) => ({ kind: 'entry_remove', playlist_id: target, entry_id: e.entry_id })));
   const edit = action === 'edit'; if (edit) await push(v, tracks.slice(0, n + 5).map((r, i) => ({ kind: 'entry_insert', playlist_id: target, entry_id: randomUUID(), recording_id: r, position: 1e12 + i })));
   if (action === 'like') await push(v, tracks.map((r) => ({ kind: 'like_set', recording_id: r, liked: false })));
@@ -60,7 +60,7 @@ async function sample(v, { action, n, gap = 0, cpu = 1, cut }) {
     if (slow) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: RTT, downloadThroughput: RATE, uploadThroughput: 750e3 / 8 });
     if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
     if (cut) { const drop = async () => { proxies[v].cut(); cutAt = Date.now(); await sleep(3000); proxies[v].down = false; upAt = Date.now(); }; var cutAt, upAt;
-      if (cut === 'reply') proxies[v].reply = drop; else onSync = () => { onSync = undefined; setTimeout(drop, 60); }; }
+      proxies[v][cut === 'reply' ? 'reply' : 'lose'] = drop; }
     const next = action === 'like' ? { css: 'tbody button[aria-label^="Like "]' } : action === 'open' ? { css: `.sidebar a[href="/playlists/${target}"]` } : undefined;
     const busy0 = await busyTime();
     const run = page.evaluate(inPage, { real: KIND === 'real', go, seen, vanish, gap, next, done: action === 'open' ? { path: `/playlists/${target}`, css: '[aria-label="Playlist entries"] tbody tr' } : {} }).catch((e) => ({ error: String(e).slice(0, 120) }));
