@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["drop 20", "drop 500"]
+        shard: ["real 20", "real 500"]
     env: { SHARD: "${{ matrix.shard }}" }
     steps:
       - uses: actions/checkout@v4
