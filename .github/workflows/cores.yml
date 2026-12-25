@@ -1,80 +1,39 @@
-name: sqlite cores
+name: sqlite cores small
 on:
   push:
-    branches: ["10wh-lab-sqlite-cores-measure*"]
+    branches: ["10wh-lab-sqlite-cores-small"]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    strategy:
-      matrix:
-        v:
-          - { name: base, flags: "" }
-          - { name: off, flags: "-USQLITE_ENABLE_MEMORY_MANAGEMENT" }
-          - { name: mmap, flags: "-DSQLITE_DEFAULT_MMAP_SIZE=1073741824" }
-          - { name: offmmap, flags: "-USQLITE_ENABLE_MEMORY_MANAGEMENT -DSQLITE_DEFAULT_MMAP_SIZE=1073741824" }
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: 49040ed50f1a8403d50c5d90dd54aed75a05cde6 }
-      - id: c
-        uses: actions/cache@v4
-        with: { path: /tmp/image, key: "cores-image-49040ed5-${{ matrix.v.name }}" }
-      - if: steps.c.outputs.cache-hit != 'true'
-        env: { FLAGS: "${{ matrix.v.flags }}" }
-        run: |
-          sed -i 's/--release -j 2/--release -j 4/' docker/server.Dockerfile
-          [ -z "$FLAGS" ] || sed -i "s|^ENV CARGO_TARGET_DIR=/build/target$|ENV CARGO_TARGET_DIR=/build/target LIBSQLITE3_FLAGS=\"$FLAGS\"|" docker/server.Dockerfile
-          grep -n LIBSQLITE3_FLAGS docker/server.Dockerfile || true
-          docker build -f docker/server.Dockerfile --target runtime -t hito-lab:${{ matrix.v.name }} .
-          mkdir -p /tmp/image && docker save hito-lab:${{ matrix.v.name }} | gzip -1 > /tmp/image/image.tar.gz
-      - uses: actions/upload-artifact@v4
-        with: { name: "image-${{ matrix.v.name }}", path: /tmp/image/image.tar.gz, retention-days: 3, compression-level: 0 }
-  library:
-    needs: build
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    strategy:
-      matrix: { albums: [200, 5000] }
-    steps:
-      - uses: actions/checkout@v4
-      - id: c
-        uses: actions/cache@v4
-        with: { path: /tmp/lib, key: "cores-lib-49040ed5-${{ matrix.albums }}-v1" }
-      - if: steps.c.outputs.cache-hit != 'true'
-        uses: actions/download-artifact@v4
-        with: { name: image-base, path: images/image-base }
-      - if: steps.c.outputs.cache-hit != 'true'
-        run: bash measure/library.sh ${{ matrix.albums }} /tmp/lib
-      - uses: actions/upload-artifact@v4
-        with: { name: "lib-${{ matrix.albums }}", path: /tmp/lib, retention-days: 3 }
   measure:
-    needs: library
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         case:
-          - { albums: 5000, script: load, args: "recordings?limit=50", id: big-recordings }
-          - { albums: 5000, script: load, args: "home releases?limit=50", id: big-home-albums }
-          - { albums: 5000, script: load, args: "artists?limit=20 'recordings?limit=50&q=amber'", id: big-artists-search }
-          - { albums: 200, script: load, args: "recordings?limit=50 home releases?limit=50 artists?limit=20 'recordings?limit=50&q=amber'", id: small-all }
-          - { albums: 5000, script: gap, args: "", id: big-gap }
+          - { script: load, args: "'recordings?limit=50' home 'releases?limit=50' 'artists?limit=20' 'recordings?limit=50&q=amber'", id: small-all }
+          - { script: gap, args: "", id: small-gap }
+          - { script: bad, args: "memory '[[\"base\",\"base\",0],[\"off\",\"off\",0],[\"off16\",\"off\",4000],[\"off64\",\"off\",16000]]'", id: small-memory }
+          - { script: bad, args: "write '[[\"base\",\"base\",0],[\"off\",\"off\",0],[\"off16\",\"off\",4000]]'", id: small-write }
+          - { script: bad, args: "smallcpu '[[\"base\",\"base\",0],[\"off\",\"off\",0],[\"off16\",\"off\",4000]]'", id: small-cpu }
+          - { script: bad, args: "first '[[\"base\",\"base\",0],[\"off\",\"off\",0],[\"off16\",\"off\",4000]]'", id: small-first }
+          - { script: bad, args: "scan '[[\"base\",\"base\",0],[\"off\",\"off\",0]]'", id: small-scan }
+    env: { ALBUMS: "200" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: images, pattern: "image-*" }
+        with: { path: images, pattern: "image-*", run-id: 51725703208, github-token: "${{ github.token }}" }
       - uses: actions/download-artifact@v4
-        with: { name: "lib-${{ matrix.case.albums }}", path: lib }
-      - run: |
-          for d in images/image-*; do n=${d##*image-}; l=$(gunzip -c $d/image.tar.gz | docker load | sed 's/.*: //'); docker tag "$l" hito-lab:$n; done; rm -rf images; docker images; mkdir -p results
-          set -o pipefail; bash measure/${{ matrix.case.script }}.sh ${{ matrix.case.args }} 2>&1 | tee results/${{ matrix.case.id }}.txt
-        env: { ALBUMS: "${{ matrix.case.albums }}" }
+        with: { name: lib-200, path: lib, run-id: 51725703208, github-token: "${{ github.token }}" }
+      - env: { CASE: "${{ matrix.case.script }}.sh ${{ matrix.case.args }}" }
+        run: |
+          for d in images/image-*; do n=${d##*image-}; l=$(gunzip -c $d/image.tar.gz | docker load | sed 's/.*: //'); docker tag "$l" hito-lab:$n; done; rm -rf images; mkdir -p results
+          set -o pipefail; eval "bash measure/$CASE" 2>&1 | tee results/${{ matrix.case.id }}.txt
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "results-${{ matrix.case.id }}", path: results/, retention-days: 14 }
