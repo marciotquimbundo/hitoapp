@@ -1,7 +1,11 @@
 {
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "",
- "measure": "smoke",
- "albums": 200,
- "checks": []
+  "base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6",
+  "head": "88916c41ed097b761ddb2f2e32311f760e3e6a2f",
+  "measure": "none",
+  "albums": 200,
+  "checks": [
+    "e2e",
+    "contracts",
+    "web-build"
+  ]
 }
