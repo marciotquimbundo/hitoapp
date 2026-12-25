@@ -3,5 +3,5 @@
  "head": "d54d24302e8abe0da783b4215755da129474a809",
  "measure": "none",
  "albums": 1,
- "checks": ["web-lint","test-web","web-build","e2e"]
+ "checks": []
 }

@@ -1,0 +1,25 @@
+name: 10WH like e2e twins
+on:
+  push:
+    branches: ["10wh-lab-instant-like-e2e"]
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { CARGO_BUILD_JOBS: "4" }
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [base, head]
+        turn: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - id: r
+        run: echo "ref=$(jq -r .${{ matrix.side }} request.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with: { ref: "${{ steps.r.outputs.ref }}" }
+      - uses: ./.github/actions/compiler-cache
+      - run: git rev-parse HEAD; make web-install
+      - run: make e2e
