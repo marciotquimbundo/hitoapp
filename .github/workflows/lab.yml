@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   kit:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - name: Choose the newest Xcode
@@ -15,7 +15,7 @@ jobs:
         with: { ref: bf837e067b7c5bbaa41d1fe4d5aedf6ef4c63b0e }
       - run: cd apps/ios/HitoKit && swift test
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     strategy:
       matrix:
@@ -44,7 +44,7 @@ jobs:
         with: { name: "app-${{ matrix.name }}", path: "${{ matrix.name }}.tar" }
   measure:
     needs: build
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     strategy:
       fail-fast: false
