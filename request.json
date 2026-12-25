@@ -1,1 +1,1 @@
-{"base":"49040ed50f1a8403d50c5d90dd54aed75a05cde6","head":"cce12022a9ae8e20e7ddc27297ccf3783974205a","measure":"home-artists","albums":500,"checks":["fmt-check","lint","check-core","check-server","contracts","web-lint","test-web","web-build","e2e"]}
+{"base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6", "head": "b166bea4b39f73ffb504fd2db143b5fc78bbbde7", "measure": "home-artists", "albums": 500, "checks": ["fmt-check", "lint", "check-core", "check-server", "contracts", "web-lint", "test-web", "web-build", "e2e"]}

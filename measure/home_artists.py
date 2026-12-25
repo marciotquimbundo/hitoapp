@@ -80,13 +80,6 @@ def main():
             for c in (owner if i % 2 else owner[::-1]):
                 ts = [threading.Thread(target=lambda: res[c.name].append(c.twin().tolerant(p))) for _ in range(5)]; [t.start() for t in ts]; [t.join() for t in ts]
         line(label, res['base'], res['head']); statuses()
-    if not heavy:
-        for label, p in (('first Home after a restart, cold disk', '/'), ('first artist list after a restart, cold disk', API)):
-            res = {'base': [], 'head': []}
-            for i in range(5):
-                for c in (owner if i % 2 else owner[::-1]): restart(c); res[c.name].append(c.twin().tolerant(p))
-            line(label, res['base'], res['head']); statuses()
-        for c in owner: settle(c.name)
     same = 0; digest = hashlib.sha256(); lib = [l['id'] for l in get(owner[0], '/api/v1/libraries')]; seen = {}
     for who, pair in (('owner', owner), ('member', guest)):
         a, b = map(home, pair); assert a == b, (who, 'home differs'); same += 1

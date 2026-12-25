@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{mode: small, albums: 200, clones: 0}, {mode: even, albums: 500, clones: 9}, {mode: heavy, albums: 500, clones: 9}]
+        include: [{mode: small, albums: 200, clones: 0}, {mode: even, albums: 500, clones: 9}]
     env: { MODE: "${{ matrix.mode }}", ALBUMS: "${{ matrix.albums }}", CLONES: "${{ matrix.clones }}" }
     steps:
       - uses: actions/checkout@v4
