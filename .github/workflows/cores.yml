@@ -1,31 +1,73 @@
-name: sqlite cores gap
+name: sqlite cores final
 on:
   push:
-    branches: ["10wh-lab-sqlite-cores-gap"]
+    branches: ["10wh-lab-sqlite-cores-final"]
 permissions:
   contents: read
   actions: read
 concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
+env: { HEAD: 687728be }
 jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: perf/sqlite-cores, fetch-depth: 3 }
+      - run: |
+          git log --oneline -1 | tee /dev/stderr | grep -q "^$HEAD"
+          sed -i 's/--release -j 2/--release -j 4/' docker/server.Dockerfile
+          docker build -f docker/server.Dockerfile --target runtime -t hito-lab:head .
+          docker save hito-lab:head | gzip -1 > /tmp/image.tar.gz
+          docker create --name x hito-lab:head >/dev/null; docker cp x:/usr/local/bin/hito-server /tmp/s; echo "SHIPPED server image: ENABLE_MEMORY_MANAGEMENT $(grep -ac ENABLE_MEMORY_MANAGEMENT /tmp/s || true), ENABLE_STAT4 $(grep -ac ENABLE_STAT4 /tmp/s || true)"
+      - uses: actions/upload-artifact@v4
+        with: { name: image-head, path: /tmp/image.tar.gz, retention-days: 3, compression-level: 0 }
+  reach:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { what: [folder-plugin, community, desktop, override] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: perf/sqlite-cores, fetch-depth: 3 }
+      - env: { WHAT: "${{ matrix.what }}" }
+        run: |
+          count() { echo "SHIPPED $WHAT $2: ENABLE_MEMORY_MANAGEMENT $(grep -ac ENABLE_MEMORY_MANAGEMENT "$1" || true), ENABLE_STAT4 $(grep -ac ENABLE_STAT4 "$1" || true)"; }
+          case $WHAT in
+          folder-plugin) docker build -q -f docker/plugin.Dockerfile --build-arg PLUGIN=hito-plugin-folder --build-arg PORT=8092 -t x . ; docker create --name x x >/dev/null; mkdir o; docker export x | tar -x -C o --exclude=dev 2>/dev/null || true; f=$(grep -rlaE "ENABLE_STAT4" o/usr/local o/plugin o/app o/opt 2>/dev/null | head -1); count "$f" "$f";;
+          community) docker build -q -f docker/community.Dockerfile -t x . ; docker create --name x x >/dev/null; mkdir o; docker export x | tar -x -C o --exclude=dev 2>/dev/null || true; f=$(grep -rlaE "ENABLE_STAT4" o/usr/local o/app o/opt 2>/dev/null | head -1); count "$f" "$f";;
+          desktop) export CARGO_BUILD_JOBS=4; docker compose --profile desktop build -q desktop; mkdir -p apps/web/dist; echo '<html></html>' > apps/web/dist/index.html; docker compose --profile desktop run --rm desktop sh -c 'cargo build --locked -q -p hito-desktop --features gui && f=/build/desktop-target/debug/hito-desktop; ls -la $f; echo "SHIPPED desktop: ENABLE_MEMORY_MANAGEMENT $(grep -ac ENABLE_MEMORY_MANAGEMENT $f), ENABLE_STAT4 $(grep -ac ENABLE_STAT4 $f)"';;
+          override) sudo apt-get install -y -q ffmpeg pkg-config libdbus-1-dev >/dev/null; export CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0; LIBSQLITE3_FLAGS=-DSQLITE_ENABLE_GEOPOLY cargo test --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/OVERRIDE set in the environment: /'; (cd / && cargo test --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/OUTSIDE the workspace folder: /');  (cd apps/desktop && cargo test --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/SUBFOLDER apps\/desktop: /');;
+          esac
   measure:
+    needs: build
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         case:
-          - { script: gap, args: "", id: gap-200, lib: lib-200 }
-          - { script: gap, args: "", id: gap-5000, lib: lib-5000 }
-    env: { ALBUMS: "200" }
+          - { script: load, args: "'recordings?limit=50' me", id: load, lib: 5000 }
+          - { script: bad, args: "alone '[[\"base\",\"base\",0],[\"head\",\"head\",0],[\"head16\",\"head\",4000]]'", id: alone-big, lib: 5000 }
+          - { script: bad, args: "alone '[[\"base\",\"base\",0],[\"head\",\"head\",0],[\"head16\",\"head\",4000]]'", id: alone-small, lib: 200 }
+          - { script: bad, args: "memory '[[\"base\",\"base\",0],[\"head\",\"head\",0],[\"head16\",\"head\",4000]]'", id: memory, lib: 5000 }
+          - { script: bad, args: "write '[[\"base\",\"base\",0],[\"head\",\"head\",0]]'", id: write, lib: 5000 }
+          - { script: bad, args: "scan '[[\"base\",\"base\",0],[\"head\",\"head\",0]]'", id: scan, lib: 5000 }
+          - { script: bad, args: "smallcpu '[[\"base\",\"base\",0],[\"head\",\"head\",0]]'", id: cpu, lib: 5000 }
+          - { script: bad, args: "first '[[\"base\",\"base\",0],[\"head\",\"head\",0]]'", id: first, lib: 5000 }
+    env: { ALBUMS: "${{ matrix.case.lib }}", SECS: "12" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: "${{ matrix.case.lib }}", path: lib, run-id: 51725703208, github-token: "${{ github.token }}" }
+        with: { name: image-base, path: images/image-base, run-id: 51725703208, github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: image-head, path: images/image-head }
+      - uses: actions/download-artifact@v4
+        with: { name: "lib-${{ matrix.case.lib }}", path: lib, run-id: 51725703208, github-token: "${{ github.token }}" }
       - env: { CASE: "${{ matrix.case.script }}.sh ${{ matrix.case.args }}" }
         run: |
-          mkdir -p results
+          for d in images/image-*; do n=${d##*image-}; l=$(gunzip -c $d/image.tar.gz | docker load | sed 's/.*: //'); docker tag "$l" hito-lab:$n; done; rm -rf images; mkdir -p results
           set -o pipefail; eval "bash measure/$CASE" 2>&1 | tee results/${{ matrix.case.id }}.txt
       - if: always()
         uses: actions/upload-artifact@v4
