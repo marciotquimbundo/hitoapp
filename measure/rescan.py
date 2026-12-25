@@ -36,7 +36,7 @@ class S:
             time.sleep(.05)
         raise SystemExit(f'{s.v}: scan did not finish')
     def span(s):
-        lines = re.sub(r'\x1b\[[0-9;]*m', '', sh(f'docker logs --timestamps --tail 4000 {s.name} 2>&1')).splitlines(); at = lambda w: [l for l in lines if w in l][-1]
+        lines = re.sub(r'\x1b\[[0-9;]*m', '', sh(f"docker logs --timestamps {s.name} 2>&1 | grep -E 'Scan (lease acquired|inspected|completed)' | tail -20")).splitlines(); at = lambda w: [l for l in lines if w in l][-1]
         ts = lambda l: datetime.fromisoformat(l.split()[0][:26] + '+00:00').timestamp(); i = at('Scan inspected')
         n = lambda k: int((re.search(k + r'=(\d+)', i) or [0, -1])[1])
         return ts(at('Scan completed')) - ts(at('Scan lease acquired')), n('files_read'), n('files_unchanged')
