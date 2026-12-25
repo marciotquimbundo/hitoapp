@@ -1,6 +1,7 @@
 import sys
 B = 'crates/core/src/library_storage/'; ST = B + 'inspection/snapshot/file_stamp.rs'
 M = {
+ 'settle-two-seconds': ('crates/core/src/context.rs', 'Duration::from_secs(60)', 'Duration::from_secs(2)'),
  'files-not-marked-seen': (B + 'scanner.rs', '        self.mark_seen(lease, &mut seen).await?;\n        let elapsed', '        let elapsed'),
  'no-change-time': (ST, '            metadata.ctime(),\n            metadata.ctime_nsec(),\n            metadata.ino()', '            0,\n            0,\n            metadata.ino()'),
  'no-inode': (ST, '            metadata.ino()\n', '            0\n'),
