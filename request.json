@@ -1,7 +1,1 @@
-{
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "",
- "measure": "smoke",
- "albums": 200,
- "checks": []
-}
+{"base":"49040ed50f1a8403d50c5d90dd54aed75a05cde6","head":"cce12022a9ae8e20e7ddc27297ccf3783974205a","measure":"home-artists","albums":500,"checks":["fmt-check","lint","check-core","check-server","contracts","web-lint","test-web","web-build","e2e"]}
