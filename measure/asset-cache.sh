@@ -19,4 +19,4 @@ for d in base-a base-b head-a head-b; do docker volume create $d >/dev/null; doc
 serve base-a base 18080 base-a; serve head-a head 18081 head-a; serve base-b base 18082 base-b $PWD/web-base-b; serve head-b head 18083 head-b $PWD/web-head-b
 for p in 18081 18082 18083; do cp rig/.session-18080 rig/.session-$p; done
 chrome() { docker run --rm --network host --ipc=host -v $PWD:/w -w /w $IMG node measure/asset-cache.mjs "$@"; }
-if [ "$CASE" = checks ]; then python3 measure/asset-cache-headers.py; chrome checks; else chrome time $CASE; python3 measure/asset-cache-summary.py results/*.jsonl; fi
+if [ "$CASE" = checks ]; then python3 measure/asset-cache-headers.py || FAILED=1; chrome checks || FAILED=1; [ -z "${FAILED:-}" ]; else chrome time $CASE; python3 measure/asset-cache-summary.py results/*.jsonl; fi

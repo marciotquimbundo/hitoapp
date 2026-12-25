@@ -1,4 +1,4 @@
-import hashlib, re, statistics, sys, time
+import hashlib, os, re, statistics, sys, time
 sys.path.insert(0, 'rig')
 from h import H
 S = {n: H(p) for n, p in [('base-a', 18080), ('head-a', 18081), ('base-b', 18082), ('head-b', 18083)]}
@@ -8,7 +8,7 @@ def get(n, path, method='GET', headers=None):
 for n in S:
     html = get(n, '/home')[2].decode(); ver[n] = re.search(r'"version":"([^"]+)"', html).group(1); raw[n] = html
     print(n, 'version', ver[n][:12], 'links', [re.sub(r'(v=.{8}).*', r'\1', x) for x in re.findall(r'(?:href|src)="(/assets/[^"]+)"', html)])
-names = re.findall(r'[\w-]+-[\w-]{8}\.(?:js|woff2|svg)', get('head-a', '/assets/app.js')[2].decode() + get('head-a', '/assets/app.css')[2].decode())
+names = sorted(x for x in os.listdir('web-head-b/assets') if re.search(r'-[\w-]{8}\.\w+$', x) and not x.startswith('first-open'))
 chunk = next(x for x in names if x.endswith('.js')); font = next(x for x in names if x.endswith('.woff2')); logo = next(x for x in names if x.endswith('.svg'))
 rec = S['base-a'].get('/api/v1/recordings?limit=1')['items'][0]['id']
 A, C = '/assets/app.js', '/assets/app.css'
