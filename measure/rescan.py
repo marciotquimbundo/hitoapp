@@ -36,9 +36,9 @@ class S:
             time.sleep(.05)
         raise SystemExit(f'{s.v}: scan did not finish')
     def span(s):
-        lines = sh(f'docker logs --timestamps --tail 4000 {s.name} 2>&1').splitlines(); at = lambda w: [l for l in lines if w in l][-1]
+        lines = re.sub(r'\x1b\[[0-9;]*m', '', sh(f'docker logs --timestamps --tail 4000 {s.name} 2>&1')).splitlines(); at = lambda w: [l for l in lines if w in l][-1]
         ts = lambda l: datetime.fromisoformat(l.split()[0][:26] + '+00:00').timestamp(); i = at('Scan inspected')
-        n = lambda k: int((re.search(k + r'\D{1,4}(\d+)', i) or [0, -1])[1])
+        n = lambda k: int((re.search(k + r'=(\d+)', i) or [0, -1])[1])
         return ts(at('Scan completed')) - ts(at('Scan lease acquired')), n('files_read'), n('files_unchanged')
     def measured(s, what, act, appear=None):
         j = s.job().get('id'); a = s.io(); t = time.time(); act(); seen = None
@@ -55,7 +55,7 @@ class S:
         for f in ('hito.db', 'hito.db-wal'): sh(f'docker cp {s.name}:/data/{f} {d}/{f}')
         c = sqlite3.connect(d / 'hito.db'); r = c.execute('SELECT f.relative_path, s.ready, f.size_bytes, f.file_checksum, f.audio_digest, f.inspection_scheme, m.title, m.artist, m.duration_ms FROM local_files f JOIN sources s ON s.id=f.source_id JOIN source_metadata m ON m.source_id=s.id ORDER BY 1').fetchall(); c.close(); return r
 
-def manifest(m): (m / 'storage.json').write_text(json.dumps({'version': 1, 'directories': [{'id': 'big', 'name': 'Big', 'root': '/music/Big'}]})); sh(f'chmod -R a+rwX {m}')
+def manifest(m): (m / 'storage.json').write_text(json.dumps({'version': 1, 'directories': [{'id': 'big', 'name': 'Big', 'root': '/music/Big'}]})); root(f'chmod -R a+rwX {m}')
 def twin(a, b): sh(f'cp -al {a} {b}')
 def ff(args): sh(f'ffmpeg -nostdin -v error -y {args}')
 def real(m, n):
@@ -125,7 +125,7 @@ elif CASE == 'first':
                 ROW.append(dict(case=CASE, v=v, what=f'first {name}', scan_s=round(sec, 3), appear_s=None, mb=round((e['rchar'] - a['rchar']) / 1e6, 2), disk_mb=0, read=read, unchanged=u)); print(json.dumps(ROW[-1]), flush=True); s.stop(); sh(f'docker volume rm {s.data}')
     summary()
 elif CASE == 'safety':
-    def files(m, n=12): (m / 'Big').mkdir(parents=True, exist_ok=True); [ff(f'-f lavfi -i "anoisesrc=c=pink:r=44100:a=0.25:seed={i}:d=3" -ac 2 -metadata title=Old{i:02d} {m}/Big/{i:02d}.wav') for i in range(n)]; manifest(m)
+    def files(m, n=12): root(f'chmod 777 {m}'); (m / 'Big').mkdir(parents=True, exist_ok=True); [ff(f'-f lavfi -i "anoisesrc=c=pink:r=44100:a=0.25:seed={i}:d=3" -ac 2 -metadata title=Old{i:02d} {m}/Big/{i:02d}.wav') for i in range(n)]; manifest(m)
     def quiet_retag(p, old, new): st = p.stat(); d = p.read_bytes(); assert d.count(old) == 1; f = open(p, 'r+b'); f.write(d.replace(old, new)); f.close(); os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns)); e = p.stat(); assert (e.st_size, e.st_mtime_ns) == (st.st_size, st.st_mtime_ns)
     def check(ok, what): print(('PASS ' if ok else 'FAIL ') + what, flush=True); ROW.append(dict(ok=ok, what=what))
     env = '-e HITO_FOLDER_WATCH_POLL_SECONDS=5'; me = f'uid={os.getuid()},gid={os.getgid()},umask=000'
