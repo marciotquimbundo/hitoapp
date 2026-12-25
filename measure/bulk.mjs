@@ -6,7 +6,8 @@ const api = async (v, path, body) => { const r = await fetch(`http://localhost:$
 const push = async (v, actions) => { for (let i = 0; i < actions.length; i += 100) await api(v, '/sync', { device_id: 'bench-device', operations: actions.slice(i, i + 100).map((action) => ({ id: randomUUID(), action })) }); };
 const proxies = {};
 if (KIND === 'drop') for (const v of ['base', 'head']) { const open = new Set(); const p = proxies[v] = { down: false, cut() { p.down = true; for (const s of open) s.destroy(); open.clear(); } };
-  net.createServer((a) => { if (p.down) return a.destroy(); const b = net.connect(ports[v] + 10000, '127.0.0.1'); open.add(a).add(b); for (const [x, y] of [[a, b], [b, a]]) { x.on('error', () => {}); x.on('close', () => { y.destroy(); open.delete(x); }); } a.pipe(b); b.pipe(a); }).listen(ports[v], '127.0.0.1'); }
+  net.createServer((a) => { if (p.down) return a.destroy(); const b = net.connect(ports[v] + 10000, '127.0.0.1'); open.add(a).add(b); let sync = false; for (const [x, y] of [[a, b], [b, a]]) { x.on('error', () => {}); x.on('close', () => { y.destroy(); open.delete(x); }); }
+    a.on('data', (d) => { sync = d.includes('POST /api/v1/sync'); b.write(d); }); b.on('data', (d) => { if (sync && p.reply) { const f = p.reply; p.reply = undefined; f(); return; } a.write(d); }); }).listen(ports[v], '127.0.0.1'); }
 await sleep(300);
 const target = (await api('base', '/playlists')).find((p) => p.kind === 'local' && p.name.startsWith('A target list')).id;
 const tracks = (await api('base', '/recordings?limit=200')).items.map((t) => t.id);
@@ -53,7 +54,7 @@ async function sample(v, { action, n, gap = 0, cpu = 1, cut }) {
     if (slow) await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: RTT, downloadThroughput: RATE, uploadThroughput: 750e3 / 8 });
     if (cpu > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu });
     if (cut) { const drop = async () => { proxies[v].cut(); cutAt = Date.now(); await sleep(3000); proxies[v].down = false; upAt = Date.now(); }; var cutAt, upAt;
-      if (cut === 'during') setTimeout(drop, 60); else onSync = () => { onSync = undefined; setTimeout(drop, 200); }; }
+      if (cut === 'reply') proxies[v].reply = drop; else onSync = () => { onSync = undefined; setTimeout(drop, 60); }; }
     const next = action === 'like' ? { css: 'tbody button[aria-label^="Like "]' } : action === 'open' ? { css: `.sidebar a[href="/playlists/${target}"]` } : undefined;
     const run = page.evaluate(inPage, { go, seen, vanish, gap, next, done: action === 'open' ? { path: `/playlists/${target}`, css: '[aria-label="Playlist entries"] tbody tr' } : {} }).catch((e) => ({ error: String(e).slice(0, 120) }));
     const out = cut ? {} : await Promise.race([run, sleep(90000).then(() => ({ error: 'timeout' }))]);
@@ -68,7 +69,7 @@ async function sample(v, { action, n, gap = 0, cpu = 1, cut }) {
   } finally { await context.close(); if (proxies[v]) proxies[v].down = false; }
 }
 const cells = { fast: [...[1, 10, 100].map((n) => ({ action: 'settle', n })), { action: 'settle', n: 100, cpu: 4 }, { action: 'edit', n: 10 }, { action: 'edit', n: 100 }, ...[1, 100].flatMap((n) => [{ action: 'open', n }, { action: 'like', n }]), { action: 'like', n: 100, gap: 500 }, { action: 'open', n: 100, gap: 500 }, { action: 'open', n: 100, cpu: 4 }, { action: 'like', n: 100, cpu: 4 }] };
-cells.slow = cells.fast.filter((c) => !c.cpu); cells.drop = ['during', 'after'].map((cut) => ({ action: 'edit', n: 100, cut }));
+cells.slow = cells.fast.filter((c) => !c.cpu); cells.drop = ['reply', 'reloads'].map((cut) => ({ action: 'edit', n: 100, cut }));
 const samples = KIND === 'fast' ? 12 : KIND === 'slow' ? 7 : 6;
 const q = (a, f) => { const s = a.filter((x) => Number.isFinite(x)).sort((x, y) => x - y); return s.length ? Math.round(s[Math.min(s.length - 1, Math.floor(s.length * f))]) : '-'; };
 await sample('base', { action: 'settle', n: 1 }).catch(() => {}); await sample('head', { action: 'settle', n: 1 }).catch(() => {});
