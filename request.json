@@ -1,7 +1,7 @@
 {
- "base": "e790e4560bac0e69f7f4c195b486c349f50989df",
- "head": "",
- "measure": "smoke",
- "albums": 200,
- "checks": []
+  "base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6",
+  "head": "8e89cf52f00ce8d693713ea6bc6a1e3fa86e574b",
+  "measure": "asset-cache",
+  "albums": 60,
+  "checks": []
 }

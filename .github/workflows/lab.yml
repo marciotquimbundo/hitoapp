@@ -68,6 +68,11 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [checks, none 1 9 signin.home, none 6 7 signin.home, lte 1 7 signin.home, f3g 1 7 signin, f3g 1 7 home, slow 1 3 signin, slow 1 3 home]
+    env: { CASE: "${{ matrix.case }}" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -77,4 +82,4 @@ jobs:
       - run: bash measure/run.sh
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: results, path: results/, retention-days: 14 }
+        with: { name: "results-${{ strategy.job-index }}", path: results/, retention-days: 14 }
