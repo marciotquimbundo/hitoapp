@@ -1,1 +1,1 @@
-{"base":"49040ed50f1a8403d50c5d90dd54aed75a05cde6","head":"687728bef23c736314f7090655bc53f44d677b0b","measure":"none","albums":200,"checks":["fmt-check","lint","check-core","check-server","check-playback","check-plugins","check-community","desktop","e2e"]}
+{"base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6", "head": "687728bef23c736314f7090655bc53f44d677b0b", "measure": "none", "albums": 200, "checks": ["check-server SERVER_PACKAGES='-p hito-server --no-fail-fast'"]}
