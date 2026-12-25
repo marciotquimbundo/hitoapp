@@ -1,0 +1,8 @@
+import { launch, sleep } from './cdp.mjs'; import { serve } from './serve.mjs';
+const srv = await serve({ dist: process.env.DIST + '/head', playlist: 1000 }); const b = await launch({ width: +process.argv[2], height: 844, mobile: +process.argv[2] < 600, cpu: 4 });
+const H = '.track-table tbody tr:nth-child(3) .track-actions button[aria-pressed]';
+const M = async () => Object.fromEntries((await b.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value])); await b.send('Performance.enable').catch(() => {});
+await b.goto('/playlists/synth'); await b.until(`document.querySelectorAll('.track-table tbody tr').length>=1000`, 120000); await sleep(2500);
+const T = { class: `e.classList.toggle('selected')`, pressed: `e.setAttribute('aria-pressed', e.getAttribute('aria-pressed')==='true'?'false':'true')`, label: `e.setAttribute('aria-label','x'+Math.random())`, fill: `e.firstElementChild.setAttribute('fill', e.firstElementChild.getAttribute('fill')==='none'?'currentColor':'none')`, title: `document.querySelector('.track-table tbody tr:nth-child(3) .track-title').classList.toggle('zz')`, outside: `document.querySelector('footer.player').setAttribute('data-x', Math.random())`, outsideClass: `document.querySelector('footer.player').classList.toggle('selected')` };
+for (const [k, js] of Object.entries(T)) { const out = []; for (let i = 0; i < 3; i++) { const a = await M(); await b.ev(`(()=>{const e=document.querySelector('${H}');${js};return new Promise(r=>requestAnimationFrame(()=>setTimeout(()=>r(1))))})()`); const z = await M(); out.push(Math.round(1000 * (z.RecalcStyleDuration - a.RecalcStyleDuration))); await sleep(200); } console.log(process.argv[2], k, out.join(' ')); }
+await b.close(); srv.close(); process.exit(0);

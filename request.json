@@ -1,6 +1,6 @@
 {
  "base": "49040ed50f1a8403d50c5d90dd54aed75a05cde6",
- "head": "0b4d18433d0e36ff6e32a36936f5f42e636524a7",
+ "head": "d54d24302e8abe0da783b4215755da129474a809",
  "measure": "none",
  "albums": 1,
  "checks": ["web-lint","test-web","web-build","e2e"]

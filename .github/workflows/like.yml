@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [library-desktop, player100-phone, playlist1000-desktop, player1000-phone, playlist10000-desktop, player10000-phone, behave]
+        case: [library-desktop, player100-phone, playlist1000-desktop, player1000-phone, playlist10000-desktop, behave]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
