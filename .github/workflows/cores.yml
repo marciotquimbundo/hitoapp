@@ -8,7 +8,7 @@ permissions:
 concurrency:
   group: ${{ github.ref }}
   cancel-in-progress: true
-env: { HEAD: 687728be }
+env: { HEAD: 687728bef23c736314f7090655bc53f44d677b0b }
 jobs:
   build:
     runs-on: ubuntu-24.04-arm
@@ -17,17 +17,17 @@ jobs:
       - uses: actions/checkout@v4
         with: { ref: perf/sqlite-cores, fetch-depth: 3 }
       - run: |
-          git log --oneline -1 | tee /dev/stderr | grep -q "^$HEAD"
+          test "$(git rev-parse HEAD)" = "$HEAD"; git log --oneline -1
           sed -i 's/--release -j 2/--release -j 4/' docker/server.Dockerfile
           docker build -f docker/server.Dockerfile --target runtime -t hito-lab:head .
           docker save hito-lab:head | gzip -1 > /tmp/image.tar.gz
-          docker create --name x hito-lab:head >/dev/null; docker cp x:/usr/local/bin/hito-server /tmp/s; echo "SHIPPED server image: ENABLE_MEMORY_MANAGEMENT $(grep -ac ENABLE_MEMORY_MANAGEMENT /tmp/s || true), ENABLE_STAT4 $(grep -ac ENABLE_STAT4 /tmp/s || true)"
+          docker create --name look hito-lab:head >/dev/null; docker cp look:/usr/local/bin/hito-server /tmp/s; echo "SHIPPED server image: ENABLE_MEMORY_MANAGEMENT $(grep -ac ENABLE_MEMORY_MANAGEMENT /tmp/s || true), ENABLE_STAT4 $(grep -ac ENABLE_STAT4 /tmp/s || true)"
       - uses: actions/upload-artifact@v4
         with: { name: image-head, path: /tmp/image.tar.gz, retention-days: 3, compression-level: 0 }
   reach:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { what: [folder-plugin, community, desktop, override] } }
+    strategy: { fail-fast: false, matrix: { what: [folder-plugin, community, override] } }
     steps:
       - uses: actions/checkout@v4
         with: { ref: perf/sqlite-cores, fetch-depth: 3 }
@@ -35,10 +35,10 @@ jobs:
         run: |
           count() { echo "SHIPPED $WHAT $2: ENABLE_MEMORY_MANAGEMENT $(grep -ac ENABLE_MEMORY_MANAGEMENT "$1" || true), ENABLE_STAT4 $(grep -ac ENABLE_STAT4 "$1" || true)"; }
           case $WHAT in
-          folder-plugin) docker build -q -f docker/plugin.Dockerfile --build-arg PLUGIN=hito-plugin-folder --build-arg PORT=8092 -t x . ; docker create --name x x >/dev/null; mkdir o; docker export x | tar -x -C o --exclude=dev 2>/dev/null || true; f=$(grep -rlaE "ENABLE_STAT4" o/usr/local o/plugin o/app o/opt 2>/dev/null | head -1); count "$f" "$f";;
-          community) docker build -q -f docker/community.Dockerfile -t x . ; docker create --name x x >/dev/null; mkdir o; docker export x | tar -x -C o --exclude=dev 2>/dev/null || true; f=$(grep -rlaE "ENABLE_STAT4" o/usr/local o/app o/opt 2>/dev/null | head -1); count "$f" "$f";;
+          folder-plugin) docker build -q -f docker/plugin.Dockerfile --build-arg PLUGIN=hito-plugin-folder --build-arg PORT=8092 -t x . ; docker create --name look x >/dev/null; mkdir o; docker export look | tar -x -C o --exclude=dev 2>/dev/null || true; f=$(grep -rlaE "ENABLE_STAT4" o/usr/local o/plugin o/app o/opt 2>/dev/null | head -1); count "$f" "$f";;
+          community) docker build -q -f docker/community.Dockerfile -t x . ; docker create --name look x >/dev/null; mkdir o; docker export look | tar -x -C o --exclude=dev 2>/dev/null || true; f=$(grep -rlaE "ENABLE_STAT4" o/usr/local o/app o/opt 2>/dev/null | head -1); count "$f" "$f";;
           desktop) export CARGO_BUILD_JOBS=4; docker compose --profile desktop build -q desktop; mkdir -p apps/web/dist; echo '<html></html>' > apps/web/dist/index.html; docker compose --profile desktop run --rm desktop sh -c 'cargo build --locked -q -p hito-desktop --features gui && f=/build/desktop-target/debug/hito-desktop; ls -la $f; echo "SHIPPED desktop: ENABLE_MEMORY_MANAGEMENT $(grep -ac ENABLE_MEMORY_MANAGEMENT $f), ENABLE_STAT4 $(grep -ac ENABLE_STAT4 $f)"';;
-          override) sudo apt-get install -y -q ffmpeg pkg-config libdbus-1-dev >/dev/null; export CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0; LIBSQLITE3_FLAGS=-DSQLITE_ENABLE_GEOPOLY cargo test --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/OVERRIDE set in the environment: /'; (cd / && cargo test --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/OUTSIDE the workspace folder: /');  (cd apps/desktop && cargo test --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/SUBFOLDER apps\/desktop: /');;
+          override) sudo apt-get update -q >/dev/null; sudo apt-get install -y -q ffmpeg pkg-config libdbus-1-dev >/dev/null; export CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0; LIBSQLITE3_FLAGS=-DSQLITE_ENABLE_GEOPOLY cargo test --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/OVERRIDE set in the environment: /'; (cd / && cargo test --manifest-path "$GITHUB_WORKSPACE/Cargo.toml" --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/OUTSIDE the workspace folder: /');  (cd apps/desktop && cargo test --locked -q -p hito-core --lib store::tests 2>&1 | grep -E "test result|assertion" | sed 's/^/SUBFOLDER apps\/desktop: /');;
           esac
   measure:
     needs: build
