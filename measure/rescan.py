@@ -81,7 +81,7 @@ def summary():
 def same(a, b): x, y = ([r for r in s.rows() if r[1]] for s in (a, b)); print(f'== same library in both: {x == y} ({len(x)} files, {sum(r[1] for r in x)} ready)'); assert x == y
 def cold(): root('sync; echo 3 > /proc/sys/vm/drop_caches')
 def pair(build, extra=''):
-    m = W / 'base'; build(m); manifest(m); twin(m, W / 'head'); time.sleep(3)
+    m = W / 'base'; build(m); manifest(m); twin(m, W / 'head'); time.sleep(62)
     b = S('base', m, extra).start().setup(); b.connect(); b.done(); sec, *_ = b.span(); print(f'first scan on base: {sec:.1f} s'); b.stop()
     hd = S('head', W / 'head', extra); sh(f'docker volume create {hd.data}; docker run --rm --user 0 --entrypoint cp -v {b.data}:/a -v {hd.data}:/b hito-lab:base -a /a/. /b/')
     b.start().login(); hd.start().login(); return b, hd
@@ -92,6 +92,7 @@ def rounds(b, hd, n, ext, secs, before=lambda: None):
             t = f'New{i}x{uuid.uuid4().hex[:6]}'; r = f'Ret{i}x{uuid.uuid4().hex[:6]}'; f = newfile(ext, t, 900 + i, secs); dst = s.music / f'Big/{t}.{ext}'
             before(); s.measured('unchanged', s.nothing)
             before(); s.measured('add one', lambda: os.replace(f, dst), lambda: s.has(t))
+            if s is hd and i < 2: before(); s.measured('next scan', s.nothing)
             time.sleep(2.5); ff(f'-i {dst} -c copy -metadata title={r} {W}/re.{ext}'); before(); s.measured('retag one', lambda: os.replace(W / f're.{ext}', dst), lambda: s.has(r))
             before(); s.measured('delete one', dst.unlink, lambda: not s.has(r))
             if i < 2: before(); s.measured('scan by hand', s.manual)
@@ -118,7 +119,7 @@ elif CASE == 'tiny':
     summary(); same(b, hd)
 elif CASE == 'first':
     for name, build, n in (('2000 tiny', lambda m: tiny(m, 200), 5), ('50 real', lambda m: real(m, 50), 3)):
-        m = W / name.replace(' ', '-'); build(m); manifest(m); time.sleep(3)
+        m = W / name.replace(' ', '-'); build(m); manifest(m); time.sleep(62)
         for i in range(n):
             for v in (('base', 'head') if i % 2 else ('head', 'base')):
                 s = S(v, m).start().setup(); a = s.io(); s.connect(); s.done(); e = s.io(); sec, read, u = s.span()
@@ -128,6 +129,12 @@ elif CASE == 'safety':
     def files(m, n=12): root(f'chmod 777 {m}'); (m / 'Big').mkdir(parents=True, exist_ok=True); [ff(f'-f lavfi -i "anoisesrc=c=pink:r=44100:a=0.25:seed={i}:d=3" -ac 2 -metadata title=Old{i:02d} {m}/Big/{i:02d}.wav') for i in range(n)]; manifest(m)
     def quiet_retag(p, old, new): st = p.stat(); d = p.read_bytes(); assert d.count(old) == 1; f = open(p, 'r+b'); f.write(d.replace(old, new)); f.close(); os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns)); e = p.stat(); assert (e.st_size, e.st_mtime_ns) == (st.st_size, st.st_mtime_ns)
     def check(ok, what): print(('PASS ' if ok else 'FAIL ') + what, flush=True); ROW.append(dict(ok=ok, what=what))
+    def mapped(kind, m):
+        import mmap
+        p = m / 'map.bin'; p.write_bytes(bytes(4096)); f = open(p, 'r+b'); os.fsync(f.fileno()); v = mmap.mmap(f.fileno(), 4096); time.sleep(.1); start = time.time(); v[0] = 1; first = os.stat(p).st_ctime_ns; moved = {}
+        for wait in (3, 62): time.sleep(max(0, start + wait - time.time())); v[0] = wait; moved[wait] = os.stat(p).st_ctime_ns != first
+        v.close(); f.close(); p.unlink(); check(moved[62], f'{kind}: a second write through a memory map moved the change time after 3 s: {moved[3]}, after 62 s: {moved[62]}')
+    print('dirty page settings', {n: open(f'/proc/sys/vm/{n}').read().strip() for n in ('dirty_expire_centisecs', 'dirty_writeback_centisecs')})
     env = '-e HITO_FOLDER_WATCH_POLL_SECONDS=5'; me = f'uid={os.getuid()},gid={os.getgid()},umask=000'
     def volume(kind, i):
         m = W / f'vol-{kind}'; m.mkdir(); img = W / f'{kind}.img'
@@ -135,7 +142,7 @@ elif CASE == 'safety':
         elif kind == 'vfat': sh(f'truncate -s 400M {img}; mkfs.vfat {img}'); root(f'mount -o loop,{me} {img} {m}')
         elif kind == 'nfs': src = W / 'export'; src.mkdir(); root(f'chmod 777 {src}; echo "{src} 127.0.0.1(rw,sync,no_subtree_check,no_root_squash,insecure)" >> /etc/exports; exportfs -ra; mount -t nfs 127.0.0.1:{src} {m}')
         elif kind == 'fuse': src = W / 'behind'; src.mkdir(); src.chmod(0o777); root(f'bindfs --force-user={os.getuid()} --create-with-perms=a+rwX -o allow_other {src} {m}')
-        root(f'chmod 777 {m}'); files(m); time.sleep(3); return m
+        root(f'chmod 777 {m}'); files(m); mapped(kind, m) if kind in ('ext4', 'xfs', 'btrfs') else time.sleep(62); return m
     for i, (kind, trusted) in enumerate((('ext4', True), ('xfs', True), ('btrfs', True), ('vfat', False), ('nfs', False), ('fuse', False))):
         try: m = volume(kind, i)
         except subprocess.CalledProcessError as e: print('SKIP', kind, e.stderr[-300:]); continue
@@ -146,6 +153,7 @@ elif CASE == 'safety':
         s.measured(f'{kind} quiet retag', lambda: sh(f'cp {second} {m}/Big/{second.name}'), lambda: s.has('Now03')); check(s.has('Now03') and not s.has('Old03'), f'{kind}: a retag that kept size and modified time was found')
         check(all(x[1] == 1 for x in s.rows()), f'{kind}: every file is still ready')
         if kind == 'ext4':
+            time.sleep(62); s.measured('settled', s.nothing); r = ROW[-1]; check((r['read'], r['unchanged']) == (3, 11), f'ext4: files changed in the last minute were read once more: read {r["read"]}, skipped {r["unchanged"]}'); s.measured('settled', s.nothing); r = ROW[-1]; check((r['read'], r['unchanged']) == (0, 14), f'ext4: and then skipped: read {r["read"]}, skipped {r["unchanged"]}')
             s.stop(); before = os.stat(m).st_dev; root(f'umount {m}; losetup -f --show {W}/xfs-dummy.img 2>/dev/null || (truncate -s 1M {W}/xfs-dummy.img; losetup -f --show {W}/xfs-dummy.img)'); root(f'mount -o loop {W}/ext4.img {m}'); after = os.stat(m).st_dev
             s.start().login(); time.sleep(3); s.measured('remount', s.nothing); r = ROW[-1]; check(before != after and r['read'] == 0 and r['unchanged'] == 14, f'remounted with device {before} then {after}: read {r["read"]}, skipped {r["unchanged"]}')
         s.stop()
