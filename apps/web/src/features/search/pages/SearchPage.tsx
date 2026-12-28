@@ -20,6 +20,7 @@ import { useProviderSearch } from "../hooks/useProviderSearch";
 import { useResultKeys } from "../hooks/useResultKeys";
 import { useAutomaticLookups } from "../../metadata/hooks/useAutomaticLookups";
 import { useArtistRadio } from "../../discovery/hooks/useArtistRadio";
+import { useSimilarSongs } from "../../discovery/hooks/useSimilarSongs";
 import { artistHits } from "../model/artistHits";
 import { topResultKind } from "../model/ranking";
 
@@ -57,12 +58,14 @@ export default function SearchPage({
     scope !== "artists" &&
     query !== "" &&
     (sendingTo !== false || sentAutomatically);
+  const similar = useSimilarSongs(user.id, player);
   const providers = useProviderSearch(
     user.id,
     connections,
     query,
     requested,
     player,
+    similar,
   );
   const sending = requested && providers.selected !== null;
   const found = libraryTotal > 0;
@@ -90,7 +93,8 @@ export default function SearchPage({
     if (scope === "albums" || scope === "artists") setScope("all");
   }
   function playTop() {
-    if (top?.kind === "track") void player.playQueue([top.track]);
+    if (top?.kind === "track")
+      void player.playQueue([top.track], 0, undefined, similar(top.track));
     else if (recordings.items.length > 0)
       void player.playQueue(recordings.items);
   }
@@ -169,6 +173,7 @@ export default function SearchPage({
                       query={query}
                       playlists={playlists}
                       mutate={mutate}
+                      similar={similar}
                       onShowAll={() => setScope("tracks")}
                     />
                   )}

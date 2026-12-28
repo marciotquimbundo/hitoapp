@@ -20063,6 +20063,122 @@
         ]
       }
     },
+    "/api/v1/recordings/{id}/radio": {
+      "post": {
+        "description": "Returns songs to play after this recording, in play order: random available recordings of the same genre, similar artists and the same artist. When the library has few, service_tracks lists songs from connected services that the client saves before playing. Podcast episodes and audiobook chapters return no songs.",
+        "operationId": "recording_radio",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRecordingRadio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "private, no-store"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordingRadio"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "423": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/recordings/{id}/source-choice": {
       "get": {
         "operationId": "source_choice",
@@ -35969,6 +36085,27 @@
           }
         }
       },
+      "RecordingRadio": {
+        "type": "object",
+        "required": [
+          "tracks",
+          "service_tracks"
+        ],
+        "properties": {
+          "service_tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceRadioTrack"
+            }
+          },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Recording"
+            }
+          }
+        }
+      },
       "RecordingSplit": {
         "type": "object",
         "required": [
@@ -36972,6 +37109,26 @@
           "unavailable"
         ]
       },
+      "ServiceRadioTrack": {
+        "type": "object",
+        "required": [
+          "installation_id",
+          "installation_revision",
+          "provider_recording_id"
+        ],
+        "properties": {
+          "installation_id": {
+            "type": "string"
+          },
+          "installation_revision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "provider_recording_id": {
+            "type": "string"
+          }
+        }
+      },
       "SessionInfo": {
         "type": "object",
         "required": [
@@ -37852,6 +38009,19 @@
             }
           }
         ]
+      },
+      "StartRecordingRadio": {
+        "type": "object",
+        "properties": {
+          "heard": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500
+          }
+        },
+        "additionalProperties": false
       },
       "StreamQuality": {
         "type": "string",

@@ -21,7 +21,7 @@ const SWITCHES: { key: AutomaticLookup; label: string; hint: string }[] = [
   {
     key: "automatic_service_search",
     label: "Search connected services",
-    hint: "When your library has few matches, sends your search text to your plugins.",
+    hint: "When your library has few matches, sends your search text to your plugins. When it has few similar songs, sends artist or genre names.",
   },
 ];
 

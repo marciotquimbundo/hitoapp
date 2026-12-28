@@ -160,7 +160,7 @@ Open **Settings → Privacy & lock**. The **What Hito sends out** card has three
 
 - **Look up artists on MusicBrainz** sends track codes, artist links and sometimes artist names. Never album titles, file paths or audio.
 - **Fetch album covers** asks the Cover Art Archive, using only a MusicBrainz identifier.
-- **Search connected services** sends your search text to your plugins when your library has few matches.
+- **Search connected services** sends your search text to your plugins when your library has few matches. It also lets Hito look there for similar songs when your library has few, by sending artist or genre names.
 
 The same card has **Load lyrics automatically**. That choice is saved in each browser, not with your account.
 

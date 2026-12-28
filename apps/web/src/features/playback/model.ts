@@ -28,6 +28,7 @@ export type PlaybackOccurrence = {
 };
 export const MAX_QUEUE_ENTRIES = 100_000;
 export type QueueSupply = {
+  endless?: true;
   remaining(): number;
   next(signal: AbortSignal): Promise<PlaybackQueueInput[]>;
 };

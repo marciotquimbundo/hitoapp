@@ -61,7 +61,8 @@ export class QueueFeed {
   ) {}
 
   get pending() {
-    return this.run ? this.run.supply.remaining() : 0;
+    if (!this.run || this.run.supply.endless) return 0;
+    return this.run.supply.remaining();
   }
 
   cancel() {

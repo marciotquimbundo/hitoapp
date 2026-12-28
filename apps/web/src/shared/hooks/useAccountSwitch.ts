@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const CHANGED = "hito:account-switch-changed";
 
-function read(name: string, account: string): boolean {
+export function readAccountSwitch(name: string, account: string): boolean {
   try {
     return localStorage.getItem(`hito:${name}:${account}`) !== "off";
   } catch {
@@ -20,7 +20,9 @@ function subscribe(notify: () => void) {
 }
 
 export function useAccountSwitch(name: string, account: string) {
-  const enabled = useSyncExternalStore(subscribe, () => read(name, account));
+  const enabled = useSyncExternalStore(subscribe, () =>
+    readAccountSwitch(name, account),
+  );
   const set = useCallback(
     (value: boolean) => {
       try {

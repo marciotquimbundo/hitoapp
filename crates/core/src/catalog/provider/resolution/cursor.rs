@@ -12,9 +12,29 @@ use std::{collections::VecDeque, vec::IntoIter};
 const MAX_CONNECTIONS: usize = 4;
 
 #[derive(sqlx::FromRow)]
-struct Connection {
-    id: String,
-    revision: i64,
+pub(in crate::catalog::provider) struct Connection {
+    pub(in crate::catalog::provider) id: String,
+    pub(in crate::catalog::provider) revision: i64,
+}
+
+pub(in crate::catalog::provider) async fn search_connections(
+    catalog: &Catalog,
+    actor: &Actor,
+) -> Result<Vec<Connection>> {
+    let mut connections = sqlx::query_as::<_, Connection>("SELECT installation.id,installation.revision FROM plugin_installations installation
+        JOIN plugin_services service ON service.id = installation.service_id AND service.active = 1
+        WHERE installation.user_id = ? AND installation.active = 1
+            AND EXISTS(SELECT 1 FROM json_each(installation.manifest,'$.capabilities') WHERE value = 'search')
+            AND EXISTS(SELECT 1 FROM json_each(installation.manifest,'$.capabilities') WHERE value = 'sources')
+        ORDER BY installation.rowid")
+        .bind(actor.id()).fetch_all(&catalog.store.pool).await?;
+    let ranking = {
+        let mut connection = catalog.store.pool.acquire().await?;
+        ranking_on(&mut connection, actor).await?
+    };
+    connections.sort_by_key(|connection| ranking.position(Origin::Provider(&connection.id)));
+    connections.truncate(MAX_CONNECTIONS);
+    Ok(connections)
 }
 
 #[derive(Default)]
@@ -38,19 +58,7 @@ impl Candidates {
         let Some(query) = musical.query() else {
             return Ok(Self::default());
         };
-        let mut connections = sqlx::query_as::<_, Connection>("SELECT installation.id,installation.revision FROM plugin_installations installation
-            JOIN plugin_services service ON service.id = installation.service_id AND service.active = 1
-            WHERE installation.user_id = ? AND installation.active = 1
-                AND EXISTS(SELECT 1 FROM json_each(installation.manifest,'$.capabilities') WHERE value = 'search')
-                AND EXISTS(SELECT 1 FROM json_each(installation.manifest,'$.capabilities') WHERE value = 'sources')
-            ORDER BY installation.rowid")
-            .bind(actor.id()).fetch_all(&catalog.store.pool).await?;
-        let ranking = {
-            let mut connection = catalog.store.pool.acquire().await?;
-            ranking_on(&mut connection, actor).await?
-        };
-        connections.sort_by_key(|connection| ranking.position(Origin::Provider(&connection.id)));
-        connections.truncate(MAX_CONNECTIONS);
+        let connections = search_connections(catalog, actor).await?;
         Ok(Self {
             provider_unavailable: false,
             failure: None,
