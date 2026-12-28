@@ -104,6 +104,41 @@ test("control-enter on a provider row adds it to the queue", async () => {
   await waitFor(() => expect(player.addToQueue).toHaveBeenCalledWith(adopted));
 });
 
+test("playing a provider row keeps every other action ready", async () => {
+  const waiting = new Promise<Response>(() => {});
+  const other = { id: "other", title: "Other song", artist: "Fixture" };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ items: [hit, other] })),
+    )
+    .mockReturnValue(waiting);
+  vi.stubGlobal("fetch", skippingFeatured(fetch));
+  render(createElement(DiscoverPage, props));
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search music" }), {
+    target: { value: "song" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  const button = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLButtonElement;
+  await screen.findByRole("button", { name: "Play Provider song" });
+  fireEvent.click(button("Play Provider song"));
+  await waitFor(() =>
+    expect(button("Play Provider song").getAttribute("aria-busy")).toBe("true"),
+  );
+  for (const name of [
+    "Add Provider song to library",
+    "Play Other song",
+    "Add Other song to library",
+  ]) {
+    expect(button(name).disabled).toBe(false);
+    expect(button(name).getAttribute("aria-busy")).toBeNull();
+  }
+  fireEvent.click(button("Add Provider song to library"));
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+  expect(button("Add Provider song to library").textContent).toBe("Adding…");
+});
+
 test("a provider row without a ready source says so instead of queueing", async () => {
   player.addToQueue.mockClear();
   await searchOne({ ...adopted, available: false });

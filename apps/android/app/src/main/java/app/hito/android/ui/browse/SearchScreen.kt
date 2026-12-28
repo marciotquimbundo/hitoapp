@@ -97,6 +97,8 @@ private enum class RemoteSearchState {
     Credentials
 }
 
+private data class Adoption(val result: String, val play: Boolean)
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SearchScreen(
@@ -125,7 +127,7 @@ fun SearchScreen(
     var searchFailed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     var searchingLibrary by remember { mutableStateOf(false) }
-    var adopting by remember { mutableStateOf<String?>(null) }
+    var adopting by remember { mutableStateOf<Set<Adoption>>(emptySet()) }
     var adoptNote by remember { mutableStateOf<String?>(null) }
     var importingLink by remember { mutableStateOf<String?>(null) }
 
@@ -829,11 +831,12 @@ fun SearchScreen(
                             RoundActionButton(
                                 icon = "play",
                                 label = "Play ${result.title}",
-                                busy = adopting == result.id,
+                                busy = Adoption(result.id, play = true) in adopting,
                                 onClick = {
                                     val currentApi = api ?: return@RoundActionButton
+                                    val adoption = Adoption(result.id, play = true)
                                     scope.launch {
-                                        adopting = result.id
+                                        adopting = adopting + adoption
                                         try {
                                             val track = Plugins(currentApi).adopt(
                                                 id = selectedPlugin.id,
@@ -856,7 +859,7 @@ fun SearchScreen(
                                             )
                                             model.handle(error)
                                         } finally {
-                                            adopting = null
+                                            adopting = adopting - adoption
                                         }
                                     }
                                 }
@@ -865,11 +868,12 @@ fun SearchScreen(
                         RoundActionButton(
                             icon = "plus",
                             label = "Add ${result.title} to your library",
-                            busy = adopting == result.id,
+                            busy = Adoption(result.id, play = false) in adopting,
                             onClick = {
                                 val currentApi = api ?: return@RoundActionButton
+                                val adoption = Adoption(result.id, play = false)
                                 scope.launch {
-                                    adopting = result.id
+                                    adopting = adopting + adoption
                                     try {
                                         val track = Plugins(currentApi).adopt(
                                             id = selectedPlugin.id,
@@ -887,7 +891,7 @@ fun SearchScreen(
                                         )
                                         model.handle(error)
                                     } finally {
-                                        adopting = null
+                                        adopting = adopting - adoption
                                     }
                                 }
                             }

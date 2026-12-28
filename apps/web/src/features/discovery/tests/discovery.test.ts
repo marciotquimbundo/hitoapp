@@ -269,7 +269,7 @@ test("provider, account and revision changes discard private results and delayed
     });
     rerender(changed);
     expect(result.current.items).toEqual([]);
-    expect(result.current.selection).toBeNull();
+    expect(result.current.selections).toEqual([]);
     expect(fetch.mock.calls[1][1].signal.aborted).toBe(true);
     await act(async () => {
       adopted.resolve(response(recording));
@@ -304,7 +304,9 @@ test("saving never starts audio and unavailable playback remains a saved retryab
   await act(async () => {
     await result.current.select(hit, "play");
   });
-  expect(result.current.selection?.error).toContain("No source is ready");
+  expect(result.current.selections.at(-1)?.error).toContain(
+    "No source is ready",
+  );
   expect(play).not.toHaveBeenCalled();
   expect(fetch).toHaveBeenCalledTimes(3);
 });
@@ -401,7 +403,9 @@ test("logs exclude queries, cursors, provider content, and rejected private erro
   await act(async () => {
     await result.current.select(hit, "save");
   });
-  expect(result.current.selection?.error).toBe("private-rejected-detail");
+  expect(result.current.selections.at(-1)?.error).toBe(
+    "private-rejected-detail",
+  );
   const logged = JSON.stringify([...info.mock.calls, ...warn.mock.calls]);
   for (const value of [
     hit.id,

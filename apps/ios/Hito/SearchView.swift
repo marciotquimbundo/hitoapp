@@ -15,11 +15,16 @@ struct SearchView: View {
     @State private var remoteState = RemoteState.idle
     @State private var searchFailed = false
     @State private var attempt = 0
-    @State private var adopting: String?
+    @State private var adopting: Set<Adoption> = []
     @State private var adoptNote: String?
     @State private var importing: String?
     @State private var opened: Playlist?
     @FocusState private var focused: Bool
+
+    struct Adoption: Hashable {
+        let result: String
+        let play: Bool
+    }
 
     enum RemoteState: Equatable {
         case idle, searching, failed, credentials
@@ -316,9 +321,9 @@ struct SearchView: View {
                     }
                     Spacer(minLength: 4)
                     if plugin.capabilities.contains("sources") {
-                        RoundAction(icon: "play", label: "Play \(result.title)", busy: adopting == result.id) { Task { await adopt(result, from: plugin, play: true) } }
+                        RoundAction(icon: "play", label: "Play \(result.title)", busy: adopting.contains(Adoption(result: result.id, play: true))) { Task { await adopt(result, from: plugin, play: true) } }
                     }
-                    RoundAction(icon: "plus", label: "Add \(result.title) to your library", busy: adopting == result.id) { Task { await adopt(result, from: plugin, play: false) } }
+                    RoundAction(icon: "plus", label: "Add \(result.title) to your library", busy: adopting.contains(Adoption(result: result.id, play: false))) { Task { await adopt(result, from: plugin, play: false) } }
                 }
                 .frame(minHeight: 60)
                 .accessibilityElement(children: .contain)
@@ -358,8 +363,9 @@ struct SearchView: View {
 
     private func adopt(_ result: PluginResult, from plugin: PluginConnection, play: Bool) async {
         guard let api = model.api else { return }
-        adopting = result.id
-        defer { adopting = nil }
+        let adoption = Adoption(result: result.id, play: play)
+        guard adopting.insert(adoption).inserted else { return }
+        defer { adopting.remove(adoption) }
         do {
             let track = try await Plugins(api: api).adopt(plugin.id, revision: plugin.revision, result: result.id)
             remote.removeAll { $0.id == result.id }
