@@ -9,23 +9,37 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
       - run: |
-          for t in "a|tory lanez|en" "b|bad bunny j balvin|en" "c|tory lanez|pt"; do IFS='|' read -r f q hl <<< "$t"
-          curl -s -m 20 -X POST 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false' -H 'Content-Type: application/json' -H 'User-Agent: Hito/1.0' --data "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20260707.12.00\",\"hl\":\"$hl\"}},\"query\":\"$q\",\"params\":\"EgWKAQIIAWoKEAoQAxAEEAkQBQ==\"}" -o $f.json -w "SIZE $f %{http_code} %{size_download} %{time_total}s\n"
-          python3 lab-show.py $f.json 6; done
-          python3 - <<'P'
-          import json
-          d=json.load(open("a.json"))
-          def w(o):
+          cat > t.py <<'P'
+          import json,urllib.request,time,http.client
+          C={"client":{"clientName":"WEB_REMIX","clientVersion":"1.20260707.12.00","hl":"en"}}
+          def post(b):
+              t=time.time(); c=http.client.HTTPSConnection("music.youtube.com",timeout=20)
+              c.request("POST","/youtubei/v1/search?prettyPrint=false",json.dumps(b),{"content-type":"application/json","accept":"application/json","accept-encoding":"identity","connection":"close","user-agent":"Hito/0.1"})
+              r=c.getresponse(); h=r.getheaders(); d=r.read()
+              print("RES",r.status,len(d),"headers",len(h),sum(len(k)+len(v) for k,v in h),"%.2fs"%(time.time()-t)); return json.loads(d)
+          def rows(o,out):
               if isinstance(o,dict):
-                  if "musicResponsiveListItemRenderer" in o: return o["musicResponsiveListItemRenderer"]
+                  if "musicResponsiveListItemRenderer" in o: out.append(o["musicResponsiveListItemRenderer"])
+                  for v in o.values(): rows(v,out)
+              elif isinstance(o,list):
+                  for v in o: rows(v,out)
+              return out
+          def cont(o):
+              if isinstance(o,dict):
+                  if "nextContinuationData" in o: return o["nextContinuationData"]["continuation"]
                   for v in o.values():
-                      r=w(v)
+                      r=cont(v)
                       if r: return r
               elif isinstance(o,list):
                   for v in o:
-                      r=w(v)
+                      r=cont(v)
                       if r: return r
-          r=w(d); print("ROW",json.dumps(r["flexColumns"])); print("THUMB",json.dumps(r.get("thumbnail"))[:700])
+          d=post({"context":C,"query":"tory lanez","params":"EgWKAQIIAWoKEAoQAxAEEAkQBQ=="}); seen=set(); depth=0
+          for i in range(3):
+              rs=rows(d,[]); ids=[r["playlistItemData"]["videoId"] for r in rs if "playlistItemData" in r]; print("PAGE",i,len(rs),len(set(ids)-seen)); seen|=set(ids)
+              t=cont(d); print("TOKEN",bool(t), len(t or ""))
+              if not t: break
+              d=post({"context":C,"continuation":t})
           P
+          python3 t.py
