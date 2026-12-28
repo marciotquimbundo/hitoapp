@@ -8,6 +8,7 @@ import FallbackCover from "../../../shared/ui/FallbackCover";
 import { releaseCreditLabel } from "../../catalog/model/albumCredit";
 import type { ArtistHit } from "../model/artistHits";
 import { artistCounts } from "../../artists/model/artistCounts";
+import type { SimilarSongs } from "../../discovery/hooks/useSimilarSongs";
 import TrackResultRows from "./TrackResultRows";
 
 export function resultCount(shown: number, total: number): string {
@@ -50,10 +51,7 @@ function MoreInLibrary({
 }) {
   return (
     <div className="search-more">
-      <Link
-        className="button"
-        href={`${path}?q=${encodeURIComponent(query)}`}
-      >
+      <Link className="button" href={`${path}?q=${encodeURIComponent(query)}`}>
         See all matching {label}
       </Link>
     </div>
@@ -67,6 +65,7 @@ export function TrackResults({
   query,
   playlists,
   mutate,
+  similar,
   onShowAll,
 }: {
   tracks: Schema<"Recording">[];
@@ -75,6 +74,7 @@ export function TrackResults({
   query: string;
   playlists: Schema<"Playlist">[];
   mutate: Mutate;
+  similar: SimilarSongs;
   onShowAll: () => void;
 }) {
   if (tracks.length === 0) return null;
@@ -90,17 +90,15 @@ export function TrackResults({
             ? { label: `Show all ${total}`, onClick: onShowAll }
             : undefined
         }
-        note={
-beyond ? resultCount(shown.length, total) : undefined}
+        note={beyond ? resultCount(shown.length, total) : undefined}
       />
       <TrackResultRows
         tracks={shown.map((track) => ({ ...track, row_id: track.id }))}
         playlists={playlists}
         mutate={mutate}
+        similar={similar}
       />
-      {beyond && (
-        <MoreInLibrary path="/library" query={query} label="tracks" />
-      )}
+      {beyond && <MoreInLibrary path="/library" query={query} label="tracks" />}
     </section>
   );
 }

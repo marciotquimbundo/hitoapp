@@ -1,5 +1,5 @@
 use super::{
-    MetadataProvider, ReadSimilarArtists, SimilarArtistsAvailability,
+    MetadataProvider, ReadSimilarArtists, SimilarArtistView, SimilarArtistsAvailability,
     identity::groups::{Groups, group_summary, visible_in},
 };
 use crate::{
@@ -16,8 +16,8 @@ const RADIO_TRACKS: usize = 50;
 const SIMILAR_ARTISTS: u16 = 25;
 const TRACKS_PER_SIMILAR_ARTIST: i64 = 5;
 
-struct Pick {
-    recording: String,
+pub(super) struct Pick {
+    pub(super) recording: String,
     group: String,
 }
 
@@ -53,11 +53,12 @@ impl ArtistCatalog {
                 .await?
                 .ok_or(Error::NotFound)?
         };
-        let similar = if summary.provider == MetadataProvider::BuiltinMusicBrainz {
-            self.similar_groups(actor, &summary).await?
-        } else {
-            Vec::new()
-        };
+        let similar: Vec<String> = self
+            .similar_artists(actor, &summary)
+            .await?
+            .into_iter()
+            .filter_map(|artist| artist.chosen_artist_id)
+            .collect();
         let mut tx = self.store.pool.begin().await?;
         actor.check_session_on(&mut tx).await?;
         let own: Vec<String> = self
@@ -96,11 +97,14 @@ impl ArtistCatalog {
         })
     }
 
-    async fn similar_groups(
+    pub(super) async fn similar_artists(
         &self,
         actor: &Actor,
         summary: &super::ArtistIdentityGroup,
-    ) -> Result<Vec<String>> {
+    ) -> Result<Vec<SimilarArtistView>> {
+        if summary.provider != MetadataProvider::BuiltinMusicBrainz {
+            return Ok(Vec::new());
+        }
         let answer = self
             .recording_similar_artists_until(
                 actor,
@@ -115,8 +119,7 @@ impl ArtistCatalog {
         match answer {
             Ok(SimilarArtistsAvailability::Available { artists, .. }) => Ok(artists
                 .into_iter()
-                .filter_map(|artist| artist.chosen_artist_id)
-                .filter(|id| *id != summary.id)
+                .filter(|artist| artist.chosen_artist_id.as_ref() != Some(&summary.id))
                 .collect()),
             Ok(_) => Ok(Vec::new()),
             Err(
@@ -131,7 +134,7 @@ impl ArtistCatalog {
         }
     }
 
-    async fn sample(
+    pub(super) async fn sample(
         &self,
         actor: &Actor,
         groups: Groups<'_>,

@@ -1,5 +1,6 @@
 import type { Schema } from "../../../shared/schema";
 import type { Player, QueueSupply } from "../../playback/model";
+import { upcomingBelow } from "../../playback/upcomingBelow";
 
 export const LOOKAHEAD = 3;
 
@@ -111,38 +112,6 @@ export async function nextFound(
     }
   }
   return null;
-}
-
-function upcomingBelow(
-  player: Pick<Player, "queueSnapshot" | "subscribe">,
-  limit: number,
-  signal: AbortSignal,
-) {
-  return new Promise<void>((resolve, reject) => {
-    const wanted = () => {
-      const queue = player.queueSnapshot();
-      return (
-        queue.currentIndex === null ||
-        queue.total - 1 - queue.currentIndex < limit
-      );
-    };
-    if (signal.aborted) return reject(signal.reason);
-    if (wanted()) return resolve();
-    const stop = () => {
-      unsubscribe();
-      signal.removeEventListener("abort", abort);
-    };
-    const abort = () => {
-      stop();
-      reject(signal.reason);
-    };
-    const unsubscribe = player.subscribe(() => {
-      if (!wanted()) return;
-      stop();
-      resolve();
-    });
-    signal.addEventListener("abort", abort, { once: true });
-  });
 }
 
 export function catalogSupply(

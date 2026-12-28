@@ -4,6 +4,7 @@ import { Link } from "@inertiajs/react";
 import { PluginErrorText } from "../../plugins/components/PluginSettingsLink";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { useSimilarSongs } from "../hooks/useSimilarSongs";
 import { useDiscovery } from "../hooks/useDiscovery";
 import { usePlayer } from "../../playback/components/PlaybackProvider";
 import DiscoverySearch from "./DiscoverySearch";
@@ -33,7 +34,9 @@ export default function ProviderSearch({
     ) ??
     providers[0] ??
     null;
-  const discovery = useDiscovery(user.id, selected, usePlayer());
+  const player = usePlayer();
+  const similar = useSimilarSongs(user.id, player);
+  const discovery = useDiscovery(user.id, selected, player, similar);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusResults = useRef(false);
   useLayoutEffect(() => {

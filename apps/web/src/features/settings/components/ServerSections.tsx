@@ -6,6 +6,7 @@ import { setting } from "../model/settingsCatalog";
 import SourcePreferences from "../../sources/components/SourcePreferences";
 import BackgroundPreparation from "../../sources/components/BackgroundPreparation";
 import StreamingQualitySettings from "../../playback/components/StreamingQualitySettings";
+import SimilarSongsSetting from "../../discovery/components/SimilarSongsSetting";
 import AppPlaceSetting from "../../place/components/AppPlaceSetting";
 import KeepPlayedTracks from "../../downloads/components/KeepPlayedTracks";
 
@@ -24,6 +25,7 @@ export function PlaybackSection({
           hint={native ? "The desktop app on this computer" : "This browser"}
         />
         {!native && <StreamingQualitySettings />}
+        <SimilarSongsSetting key={account} account={account} />
       </SettingsCard>
       <SourcePreferences account={account} />
       <BackgroundPreparation account={account} />

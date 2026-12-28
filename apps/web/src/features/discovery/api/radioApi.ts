@@ -12,4 +12,21 @@ export const radioApi = {
       { action: "artist_radio.start", method: "POST", account, signal },
     );
   },
+  similar(
+    account: string,
+    recording: string,
+    heard: string[],
+    signal: AbortSignal,
+  ): Promise<Schema<"RecordingRadio">> {
+    return requestJson<Schema<"RecordingRadio">>(
+      `/recordings/${encodeURIComponent(recording)}/radio`,
+      {
+        action: "recording_radio.start",
+        method: "POST",
+        account,
+        body: { heard } satisfies Schema<"StartRecordingRadio">,
+        signal,
+      },
+    );
+  },
 };

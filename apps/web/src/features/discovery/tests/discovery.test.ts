@@ -304,7 +304,9 @@ test("saving never starts audio and unavailable playback remains a saved retryab
   await act(async () => {
     await result.current.select(hit, "play");
   });
-  expect(result.current.selections.at(-1)?.error).toContain("No source is ready");
+  expect(result.current.selections.at(-1)?.error).toContain(
+    "No source is ready",
+  );
   expect(play).not.toHaveBeenCalled();
   expect(fetch).toHaveBeenCalledTimes(3);
 });
@@ -401,7 +403,9 @@ test("logs exclude queries, cursors, provider content, and rejected private erro
   await act(async () => {
     await result.current.select(hit, "save");
   });
-  expect(result.current.selections.at(-1)?.error).toBe("private-rejected-detail");
+  expect(result.current.selections.at(-1)?.error).toBe(
+    "private-rejected-detail",
+  );
   const logged = JSON.stringify([...info.mock.calls, ...warn.mock.calls]);
   for (const value of [
     hit.id,

@@ -16,6 +16,7 @@ pub(crate) use admission::CallerAdmission;
 pub(super) use catalog_decision::CatalogDecision;
 pub(crate) use catalog_match::{AudioPermit, CatalogAudio, CatalogTrack};
 use cursor::Candidates;
+pub(super) use cursor::search_connections;
 use fallback::Basis;
 pub(crate) use fallback::FALLBACK_POLICY;
 use provider::{RetainedSource, Subject};

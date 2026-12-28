@@ -7,6 +7,7 @@ import { log } from "../../../shared/log";
 import { credentialFailureMessage } from "../../plugins/model/credentialRequirements";
 
 import type { Player } from "../../playback/model";
+import type { SimilarSongs } from "./useSimilarSongs";
 
 const PAGE = 20;
 const WIDEST = 50;
@@ -68,6 +69,7 @@ export function useDiscovery(
   account: string,
   connection: Schema<"PluginInstallation"> | null,
   player: Pick<Player, "prepareSelection" | "addToQueue" | "playNext">,
+  similar?: SimilarSongs,
 ) {
   const scope = useRequestScope(
     JSON.stringify([account, connection?.id, connection?.revision]),
@@ -317,8 +319,10 @@ export function useDiscovery(
       owner.saved = new Map(owner.saved).set(hit.id, recording);
       update((value) => ({ ...value, saved: owner.saved }));
       const queueing = intent === "play_next" || intent === "queue";
-      if (play && recording.available) await play(recording);
-      else if (queueing && recording.available)
+      if (play && recording.available) {
+        const more = similar?.(recording);
+        await play(more ? { queue: [recording], more } : recording);
+      } else if (queueing && recording.available)
         await (intent === "queue"
           ? player.addToQueue?.(recording)
           : player.playNext?.(recording));

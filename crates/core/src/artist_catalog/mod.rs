@@ -26,6 +26,7 @@ mod preview;
 mod profile;
 mod provider;
 mod radio;
+mod recording_radio;
 pub(crate) mod reconcile;
 mod release_group;
 mod review;
@@ -60,6 +61,7 @@ pub use association_changes::{
 pub(crate) use associations::LINKED;
 pub use edition_stats::EditionTrackStats;
 pub use radio::ArtistRadio;
+pub use recording_radio::{RecordingRadio, ServiceRadioTrack, StartRecordingRadio};
 pub use release_group::{ReadReleaseGroup, ReleaseGroupAvailability};
 pub use shared_corrections::{
     PromoteArtistCorrection, PromotionSource, SharedArtistCorrection, SharedArtistCorrectionQuery,

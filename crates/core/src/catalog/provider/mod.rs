@@ -8,6 +8,7 @@ mod preparation;
 mod refresh;
 mod resolution;
 mod search;
+mod service_mix;
 mod source_links;
 mod sources;
 
@@ -28,4 +29,5 @@ pub(crate) use resolution::FALLBACK_POLICY;
 pub(crate) use resolution::{AudioPermit, CatalogAudio, CatalogTrack};
 pub use resolution::{ResolveSource, SourceResolution, SourceResolutionOutcome};
 pub use search::ProviderSearch;
+pub(crate) use service_mix::ServiceTrack;
 pub use source_links::LookupSourceLink;
