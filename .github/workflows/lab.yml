@@ -1,0 +1,25 @@
+name: YouTube search fields
+on:
+  push:
+    branches: ["lab-yt-fields"]
+permissions:
+  contents: read
+jobs:
+  fields:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: |
+          curl -fsSL -o y.zip https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_linux.zip
+          mkdir y && unzip -q y.zip -d y && chmod +x y/yt-dlp_linux
+          time y/yt-dlp_linux --ignore-config --simulate --skip-download --no-cookies --no-cache-dir --dump-single-json --flat-playlist --ignore-errors --playlist-end 20 -- 'https://music.youtube.com/search?q=tory+lanez#songs' 'ytsearch20:tory lanez' > out.json || true
+          cat > show.py <<'P'
+          import json
+          for l in open("out.json"):
+              d=json.loads(l); e=d["entries"]
+              print("==", d.get("original_url"), len(e), "entries")
+              for k in ("title","artist","artists","channel","uploader","duration","thumbnails"):
+                  print(k, sum(bool(x.get(k)) for x in e))
+              for x in e[:4]: print({k:x.get(k) for k in ("id","title","artist","channel","uploader","duration")})
+          P
+          python3 show.py
