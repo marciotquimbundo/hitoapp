@@ -210,7 +210,7 @@ struct PrivacyView: View {
                             }
                         }
                         if let automaticServiceSearch = settings.automaticServiceSearch {
-                            SettingRow(title: "Search connected services", detail: "Sends search text and album track details to connected plugins.") {
+                            SettingRow(title: "Search connected services", detail: "Sends search text, album track details and artist or genre names to connected plugins.") {
                                 Switch(on: automaticServiceSearch, label: "Search connected services") { on in
                                     await save { self.settings?.automaticServiceSearch = try await $0.saveLookup(.serviceSearch, on).automaticServiceSearch }
                                 }

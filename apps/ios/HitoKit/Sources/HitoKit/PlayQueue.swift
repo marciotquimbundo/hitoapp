@@ -123,6 +123,11 @@ public struct PlayQueue: Equatable, Sendable {
         }
     }
 
+    public mutating func append(_ tracks: [Track]) {
+        list += tracks
+        original += tracks
+    }
+
     public mutating func playNext(_ track: Track) {
         queued.append(track)
     }

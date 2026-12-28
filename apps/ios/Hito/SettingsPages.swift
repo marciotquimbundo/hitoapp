@@ -393,6 +393,7 @@ private enum DeleteAccountField: Hashable {
 struct PlaybackSettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var automaticLyrics: Bool?
+    @State private var similarSongs: Bool?
     @State private var streaming: StreamingQuality?
     @State private var order: SourceOrder.Order?
     @State private var keep: KeepPlayedTracks?
@@ -461,6 +462,14 @@ struct PlaybackSettingsView: View {
                                 .contentShape(Rectangle())
                             }
                             .accessibilityLabel("Streaming quality, \(quality.choice)")
+                        }
+                    }
+                    SettingsGroup(title: "Search") {
+                        SettingRow(title: "Keep playing similar songs", detail: "After a song you play from Search, Hito plays random songs of the same genre, similar artists and the same artist.") {
+                            Switch(on: similarSongs ?? SimilarSongs.enabled(account: player.account), label: "Keep playing similar songs") { on in
+                                SimilarSongs.setEnabled(on, account: player.account)
+                                similarSongs = on
+                            }
                         }
                     }
                     if let keep {
