@@ -9,17 +9,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
       - run: |
-          curl -fsSL -o y.zip https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp_linux.zip
-          mkdir y && unzip -q y.zip -d y && chmod +x y/yt-dlp_linux
-          time y/yt-dlp_linux --ignore-config --simulate --skip-download --no-cookies --no-cache-dir --dump-single-json --flat-playlist --ignore-errors --playlist-end 20 -- 'https://music.youtube.com/search?q=tory+lanez#songs' 'ytsearch20:tory lanez' > out.json || true
-          cat > show.py <<'P'
+          for t in "a|tory lanez|en" "b|bad bunny j balvin|en" "c|tory lanez|pt"; do IFS='|' read -r f q hl <<< "$t"
+          curl -s -m 20 -X POST 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false' -H 'Content-Type: application/json' -H 'User-Agent: Hito/1.0' --data "{\"context\":{\"client\":{\"clientName\":\"WEB_REMIX\",\"clientVersion\":\"1.20260707.12.00\",\"hl\":\"$hl\"}},\"query\":\"$q\",\"params\":\"EgWKAQIIAWoKEAoQAxAEEAkQBQ==\"}" -o $f.json -w "SIZE $f %{http_code} %{size_download} %{time_total}s\n"
+          python3 lab-show.py $f.json 6; done
+          python3 - <<'P'
           import json
-          for l in open("out.json"):
-              d=json.loads(l); e=d["entries"]
-              print("==", d.get("original_url"), len(e), "entries")
-              for k in ("title","artist","artists","channel","uploader","duration","thumbnails"):
-                  print(k, sum(bool(x.get(k)) for x in e))
-              for x in e[:4]: print({k:x.get(k) for k in ("id","title","artist","channel","uploader","duration")})
+          d=json.load(open("a.json"))
+          def w(o):
+              if isinstance(o,dict):
+                  if "musicResponsiveListItemRenderer" in o: return o["musicResponsiveListItemRenderer"]
+                  for v in o.values():
+                      r=w(v)
+                      if r: return r
+              elif isinstance(o,list):
+                  for v in o:
+                      r=w(v)
+                      if r: return r
+          r=w(d); print("ROW",json.dumps(r["flexColumns"])); print("THUMB",json.dumps(r.get("thumbnail"))[:700])
           P
-          python3 show.py
