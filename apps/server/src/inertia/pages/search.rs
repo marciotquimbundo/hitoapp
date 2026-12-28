@@ -5,8 +5,8 @@ use crate::error::ApiResult;
 use crate::inertia::props::*;
 use hito_core::{Page, Search};
 
-const TRACKS: i64 = 8;
-const ALBUMS_AND_ARTISTS: i64 = 6;
+const TRACKS: i64 = 50;
+const ALBUMS_AND_ARTISTS: i64 = 24;
 
 fn nothing<T>(limit: i64) -> Page<T> {
     Page {

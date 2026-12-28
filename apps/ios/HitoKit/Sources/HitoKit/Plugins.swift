@@ -272,8 +272,8 @@ public struct Plugins: Sendable {
         }
     }
 
-    public func search(_ id: String, revision: Int, query: String) async throws -> [PluginResult] {
-        try await api.post(["api", "v1", "plugins", id, "search"], body: Search(installationRevision: revision, query: query, limit: 10), as: Found.self).items
+    public func search(_ id: String, revision: Int, query: String, limit: Int = 10) async throws -> [PluginResult] {
+        try await api.post(["api", "v1", "plugins", id, "search"], body: Search(installationRevision: revision, query: query, limit: limit), as: Found.self).items
     }
 
     public func adopt(_ id: String, revision: Int, result: String) async throws -> Track {

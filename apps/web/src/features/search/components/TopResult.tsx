@@ -7,7 +7,7 @@ import FallbackCover from "../../../shared/ui/FallbackCover";
 import Button from "../../../shared/ui/Button";
 import { releaseCreditLabel } from "../../catalog/model/albumCredit";
 import type { ArtistHit } from "../model/artistHits";
-import type { TopKind } from "../model/ranking";
+import { fold, type TopKind } from "../model/ranking";
 
 export type TopResultData =
   | {
@@ -20,13 +20,15 @@ export type TopResultData =
 
 export function topResult(
   kind: TopKind | null,
+  query: string,
   artists: ArtistHit[],
   groups: Schema<"ArtistIdentityGroup">[],
   releases: Schema<"Release">[],
   tracks: Schema<"Recording">[],
 ): TopResultData | null {
-  if (kind === "artist" && artists[0]) {
-    const artist = artists[0];
+  const artist =
+    artists.find((item) => fold(item.name) === fold(query)) ?? artists[0];
+  if (kind === "artist" && artist) {
     const group = groups.find((item) => `group-${item.id}` === artist.key);
     return { kind, artist, group: group ?? null };
   }

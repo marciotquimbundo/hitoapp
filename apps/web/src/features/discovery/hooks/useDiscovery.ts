@@ -8,9 +8,13 @@ import { credentialFailureMessage } from "../../plugins/model/credentialRequirem
 
 import type { Player } from "../../playback/model";
 
+const PAGE = 20;
+const WIDEST = 50;
+
 type Work = {
   generation: number;
   search: AbortController | null;
+  more: AbortController | null;
   adoptions: Map<string, AbortController>;
   saved: ReadonlyMap<string, Schema<"Recording">>;
 };
@@ -47,10 +51,18 @@ type Results = {
   cursors: (string | null)[];
   page: number;
   pending: boolean;
+  asked: number;
+  extending: boolean;
+  extendError: string;
   error: string;
   saved: ReadonlyMap<string, Schema<"Recording">>;
   selections: readonly ProviderSelection[];
 };
+
+const extendable = (results: Results) =>
+  !results.pending &&
+  (results.next !== null ||
+    (results.asked < WIDEST && results.items.length >= results.asked));
 
 export function useDiscovery(
   account: string,
@@ -64,6 +76,7 @@ export function useDiscovery(
     () => ({
       generation: 0,
       search: null,
+      more: null,
       adoptions: new Map(),
       saved: new Map(),
     }),
@@ -84,6 +97,8 @@ export function useDiscovery(
     )
       return false;
     owner.search?.abort();
+    owner.more?.abort();
+    owner.more = null;
     for (const adoption of owner.adoptions.values()) adoption.abort();
     owner.adoptions.clear();
     const controller = new AbortController();
@@ -99,6 +114,9 @@ export function useDiscovery(
       cursors: previous?.cursors ?? [null],
       page: previous?.page ?? 0,
       pending: Boolean(query),
+      asked: PAGE,
+      extending: false,
+      extendError: "",
       error: "",
       saved: owner.saved,
       selections: [],
@@ -119,7 +137,7 @@ export function useDiscovery(
           installation_revision: connection.revision,
           query,
           cursor: cursors[page],
-          limit: 20,
+          limit: PAGE,
         },
         signal,
       );
@@ -155,6 +173,78 @@ export function useDiscovery(
       return false;
     } finally {
       if (owner.search === controller) owner.search = null;
+    }
+  }
+  async function more() {
+    const request = scope.capture();
+    if (
+      !request.active() ||
+      !connection ||
+      !current ||
+      !extendable(current) ||
+      current.generation !== owner.generation ||
+      owner.search ||
+      owner.more
+    )
+      return false;
+    const { generation, query, next } = current;
+    const controller = new AbortController();
+    owner.more = controller;
+    const signal = AbortSignal.any([request.signal, controller.signal]);
+    const update = (change: (value: Results) => Results) => {
+      if (
+        request.active() &&
+        owner.generation === generation &&
+        !signal.aborted
+      )
+        setSnapshot((value) =>
+          value?.owner === owner && value.generation === generation
+            ? change(value)
+            : value,
+        );
+    };
+    update((value) => ({ ...value, extending: true, extendError: "" }));
+    try {
+      const result = await pluginsApi.search(
+        account,
+        connection.id,
+        {
+          installation_revision: connection.revision,
+          query,
+          cursor: next,
+          limit: next === null ? WIDEST : PAGE,
+        },
+        signal,
+      );
+      update((value) => {
+        const known = new Set(value.items.map((item) => item.id));
+        const cursor = result.next_cursor ?? null;
+        return {
+          ...value,
+          items: [
+            ...value.items,
+            ...result.items.filter((item) => !known.has(item.id)),
+          ],
+          next: cursor === next ? null : cursor,
+          asked: WIDEST,
+          extending: false,
+        };
+      });
+      log.info("discovery.more_completed", {
+        account_id: account,
+        count: result.items.length,
+      });
+      return true;
+    } catch (error) {
+      update((value) => ({
+        ...value,
+        extending: false,
+        extendError:
+          credentialFailureMessage(account, error) ?? errorMessage(error),
+      }));
+      return false;
+    } finally {
+      if (owner.more === controller) owner.more = null;
     }
   }
   async function turn(direction: 1 | -1) {
@@ -259,6 +349,10 @@ export function useDiscovery(
     error: current?.error ?? "",
     saved: current?.saved ?? new Map<string, Schema<"Recording">>(),
     selections: current?.selections ?? [],
+    hasMore: current !== null && extendable(current),
+    extending: current?.extending ?? false,
+    extendError: current?.extendError ?? "",
+    more,
     select,
     search: (query: string) => loadPage(query, [null], 0, null),
     next: () => turn(1),
