@@ -182,13 +182,13 @@ async fn search(
     }
     let limit = request.limit;
     let query = request.query.clone();
-    let (entries, songs) = tokio::try_join!(state.extractor.search(request), async {
+    let (results, songs) = tokio::try_join!(state.extractor.search(request), async {
         Ok(match &state.songs {
             Some(songs) => songs.read(&query, limit).await,
-            None => Default::default(),
+            None => Vec::new(),
         })
     })?;
-    search::detailed(entries, songs, limit).map(Json)
+    search::page(results, songs, &query, limit).map(Json)
 }
 
 async fn detail(

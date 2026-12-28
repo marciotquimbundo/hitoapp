@@ -1,4 +1,4 @@
-use crate::{Error, process, recordings::{SearchEntry, Song}};
+use crate::{Error, process, recordings::SearchEntry};
 use hito_plugin_sdk::SearchPage;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -20,47 +20,21 @@ enum Origin {
 }
 
 #[derive(Default)]
-struct Results {
+pub(crate) struct Results {
     songs: Vec<SearchEntry>,
     videos: Vec<SearchEntry>,
 }
 
-pub(crate) fn normalize(
-    bytes: &[u8],
+pub(crate) fn page(
+    mut results: Results,
+    listed: Vec<SearchEntry>,
     query: &str,
     limit: u16,
-) -> Result<Vec<SearchEntry>, Error> {
-    let mut entries = ranked(documents(bytes, query, limit)?, query);
-    entries.truncate(usize::from(limit));
-    page(entries.clone(), limit)?;
-    Ok(entries)
-}
-
-pub(crate) fn detailed(
-    entries: Vec<SearchEntry>,
-    mut songs: HashMap<String, Song>,
-    limit: u16,
 ) -> Result<SearchPage, Error> {
-    let entries = entries
+    results.songs = combined(listed, results.songs);
+    let items = ranked(results, query)
         .into_iter()
-        .map(|entry| match songs.remove(entry.id()) {
-            Some(song) => {
-                let detailed = entry.clone().detailed(song);
-                if detailed.clone().summary().is_ok() {
-                    detailed
-                } else {
-                    entry
-                }
-            }
-            None => entry,
-        })
-        .collect();
-    page(entries, limit)
-}
-
-fn page(entries: Vec<SearchEntry>, limit: u16) -> Result<SearchPage, Error> {
-    let items = entries
-        .into_iter()
+        .take(usize::from(limit))
         .map(SearchEntry::summary)
         .collect::<Result<Vec<_>, _>>()?;
     let page = SearchPage {
@@ -77,7 +51,7 @@ fn page(entries: Vec<SearchEntry>, limit: u16) -> Result<SearchPage, Error> {
     Ok(page)
 }
 
-fn documents(bytes: &[u8], query: &str, limit: u16) -> Result<Results, Error> {
+pub(crate) fn results(bytes: &[u8], query: &str, limit: u16) -> Result<Results, Error> {
     let songs_target = process::songs_target(query)?;
     let videos_target = process::videos_target(query, limit);
     let mut results = Results::default();
@@ -136,6 +110,23 @@ fn frames(bytes: &[u8]) -> Vec<Option<serde_json::Value>> {
             .map(|line| serde_json::from_slice(line).ok())
             .collect(),
     }
+}
+
+fn combined(listed: Vec<SearchEntry>, extracted: Vec<SearchEntry>) -> Vec<SearchEntry> {
+    let mut remaining = first_by_id(extracted.clone());
+    let mut songs = listed
+        .into_iter()
+        .map(|song| match remaining.remove(song.id()) {
+            Some(known) => known.enriched(song),
+            None => song,
+        })
+        .collect::<Vec<_>>();
+    songs.extend(
+        extracted
+            .into_iter()
+            .filter(|song| remaining.contains_key(song.id())),
+    );
+    songs
 }
 
 fn ranked(results: Results, query: &str) -> Vec<SearchEntry> {

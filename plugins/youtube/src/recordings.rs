@@ -39,11 +39,9 @@ pub(crate) struct SearchEntry {
     duration: Option<f64>,
 }
 
-#[derive(Clone, Default)]
-pub(crate) struct Song {
-    pub(crate) artists: Option<Vec<String>>,
-    pub(crate) artist: Option<String>,
-    pub(crate) duration: Option<f64>,
+pub(crate) enum Credit {
+    Each(Vec<String>),
+    Whole(String),
 }
 
 pub(crate) fn valid_id(id: &str) -> bool {
@@ -54,6 +52,22 @@ pub(crate) fn valid_id(id: &str) -> bool {
 }
 
 impl SearchEntry {
+    pub(crate) fn song(id: String, title: String, credit: Credit, duration: Option<f64>) -> Self {
+        let (artists, artist) = match credit {
+            Credit::Each(names) => (Some(names), None),
+            Credit::Whole(line) => (None, Some(line)),
+        };
+        Self {
+            id,
+            title,
+            artists,
+            artist,
+            channel: None,
+            uploader: None,
+            duration,
+        }
+    }
+
     pub(crate) fn id(&self) -> &str {
         &self.id
     }
@@ -73,17 +87,6 @@ impl SearchEntry {
             channel: self.channel.or(video.channel),
             uploader: self.uploader.or(video.uploader),
             duration: self.duration.or(video.duration),
-        }
-    }
-
-    pub(crate) fn detailed(self, song: Song) -> Self {
-        let artists = self.artists.filter(|artists| !artists.is_empty());
-        let musical = artists.is_some() || self.artist.is_some();
-        Self {
-            artists: if musical { artists } else { song.artists },
-            artist: if musical { self.artist } else { song.artist },
-            duration: self.duration.or(song.duration),
-            ..self
         }
     }
 

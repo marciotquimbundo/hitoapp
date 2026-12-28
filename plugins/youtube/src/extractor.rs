@@ -1,4 +1,4 @@
-use crate::{Error, process, recordings::SearchEntry, search};
+use crate::{Error, process, search};
 use hito_plugin_sdk::{FailureTracker, HealthReason, SearchRequest};
 use std::{
     path::PathBuf,
@@ -42,7 +42,7 @@ impl Extractor {
         &self.health
     }
 
-    pub(crate) async fn search(&self, request: SearchRequest) -> Result<Vec<SearchEntry>, Error> {
+    pub(crate) async fn search(&self, request: SearchRequest) -> Result<search::Results, Error> {
         let limit = request.limit;
         let query = request.query.clone();
         self.execute(
@@ -51,7 +51,7 @@ impl Extractor {
                 limit,
             },
             "youtube_search_complete",
-            move |bytes| search::normalize(&bytes, &query, limit),
+            move |bytes| search::results(&bytes, &query, limit),
         )
         .await
     }

@@ -34,7 +34,7 @@ fn row(id: &str, runs: Vec<Value>) -> Value {
     json!({"musicResponsiveListItemRenderer": {
         "playlistItemData": {"videoId": id},
         "flexColumns": [
-            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": "Ignored"}]}}},
+            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": format!("Listed {id}")}]}}},
             {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": runs}}}
         ]}})
 }
@@ -104,7 +104,7 @@ fn bare(ids: &[&str]) -> Value {
 }
 
 #[tokio::test]
-async fn songs_take_their_artists_and_length_from_the_music_listing() {
+async fn songs_come_from_the_music_listing_with_their_artists_and_length() {
     let rows = vec![
         row(
             "HitoSong001",
@@ -134,7 +134,7 @@ async fn songs_take_their_artists_and_length_from_the_music_listing() {
         row("HitoSong009", vec![artist("Someone else"), plain(" • "), plain("1:00")]),
     ];
     let (page, host, logs) = search(
-        bare(&["HitoSong001", "HitoSong002", "HitoSong003", "HitoSong004"]),
+        bare(&["HitoSong004", "HitoSong003", "HitoSong002", "HitoSong001"]),
         vec![Reply::json(&first_page(rows, None))],
         20,
     )
@@ -150,9 +150,12 @@ async fn songs_take_their_artists_and_length_from_the_music_listing() {
             ("HitoSong001", "Owned singer, Owned guest", Some(179_000)),
             ("HitoSong002", "Owned singer & Unlinked guest", Some(3_723_000)),
             ("HitoSong003", "Unlinked singer", None),
+            ("HitoSong009", "Someone else", Some(60_000)),
             ("HitoSong004", "Unknown artist", None),
         ]
     );
+    assert_eq!(page.items[0].title, "Owned HitoSong001");
+    assert_eq!(page.items[3].title, "Listed HitoSong009");
     assert_eq!(
         page.items[0]
             .artists

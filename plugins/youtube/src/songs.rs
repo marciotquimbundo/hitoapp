@@ -1,8 +1,8 @@
-use crate::{Error, media::Client, recordings::Song};
+use crate::{Error, media::Client, recordings::{Credit, SearchEntry}};
 use axum::{body::Bytes, http::StatusCode};
 use futures_util::StreamExt;
 use serde_json::{Value, json};
-use std::{collections::HashMap, time::Duration, time::Instant};
+use std::time::{Duration, Instant};
 use url::Url;
 
 const ENDPOINT: &str = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false";
@@ -25,9 +25,9 @@ impl Listing {
         Self { client }
     }
 
-    pub(crate) async fn read(&self, query: &str, limit: u16) -> HashMap<String, Song> {
+    pub(crate) async fn read(&self, query: &str, limit: u16) -> Vec<SearchEntry> {
         let started = Instant::now();
-        let mut songs = HashMap::new();
+        let mut songs = Vec::new();
         let result = tokio::time::timeout(DEADLINE, self.collect(query, limit, &mut songs))
             .await
             .unwrap_or(Err(Error::Deadline));
@@ -44,7 +44,7 @@ impl Listing {
         &self,
         query: &str,
         limit: u16,
-        songs: &mut HashMap<String, Song>,
+        songs: &mut Vec<SearchEntry>,
     ) -> Result<(), Error> {
         let mut question = json!({"query": query, "params": ONLY_SONGS});
         for _ in 0..limit.div_ceil(PAGE_ROWS).min(MAX_PAGES) {
@@ -52,9 +52,13 @@ impl Listing {
             let Some(shelf) = shelf(&answer) else {
                 break;
             };
-            for (id, song) in shelf["contents"].as_array().into_iter().flatten().filter_map(row) {
-                songs.entry(id).or_insert(song);
-            }
+            songs.extend(
+                shelf["contents"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(row),
+            );
             let Some(next) = shelf
                 .pointer("/continuations/0/nextContinuationData/continuation")
                 .and_then(Value::as_str)
@@ -101,44 +105,38 @@ fn shelf(answer: &Value) -> Option<&Value> {
     })
 }
 
-fn row(content: &Value) -> Option<(String, Song)> {
+fn row(content: &Value) -> Option<SearchEntry> {
     let row = content.get("musicResponsiveListItemRenderer")?;
     let id = row.pointer("/playlistItemData/videoId")?.as_str()?;
-    let runs = row
-        .pointer("/flexColumns/1/musicResponsiveListItemFlexColumnRenderer/text/runs")?
-        .as_array()?;
-    let mut facts = runs.split(|run| text(run).trim() == "•");
-    let credit = facts.next()?;
-    let last = facts.next_back()?;
-    let mut song = credited(credit);
-    song.duration = match last {
+    let title = column(row, 0)?.iter().map(text).collect::<String>();
+    let mut facts = column(row, 1)?.split(|run| text(run).trim() == "•");
+    let credit = credit(facts.next()?)?;
+    let duration = match facts.next_back()? {
         [run] => seconds(text(run)),
         _ => None,
     };
-    Some((id.to_owned(), song))
+    let song = SearchEntry::song(id.to_owned(), title, credit, duration);
+    song.clone().summary().is_ok().then_some(song)
 }
 
-fn credited(runs: &[Value]) -> Song {
+fn column(row: &Value, index: usize) -> Option<&Vec<Value>> {
+    row.get("flexColumns")?
+        .get(index)?
+        .pointer("/musicResponsiveListItemFlexColumnRenderer/text/runs")?
+        .as_array()
+}
+
+fn credit(runs: &[Value]) -> Option<Credit> {
     let (linked, plain): (Vec<_>, Vec<_>) = runs.iter().partition(|run| is_artist(run));
-    let names = linked
-        .into_iter()
-        .map(|run| text(run).trim().to_owned())
-        .filter(|name| !name.is_empty())
-        .collect::<Vec<_>>();
     let separated = plain
         .iter()
         .all(|run| !text(run).chars().any(char::is_alphanumeric));
-    if separated && !names.is_empty() && names.len() <= MAX_ARTISTS {
-        return Song {
-            artists: Some(names),
-            ..Song::default()
-        };
+    if separated && (1..=MAX_ARTISTS).contains(&linked.len()) {
+        let names = linked.into_iter().map(|run| text(run).trim().to_owned());
+        return Some(Credit::Each(names.collect()));
     }
-    let credit = runs.iter().map(text).collect::<String>();
-    Song {
-        artist: Some(credit.trim().to_owned()).filter(|credit| !credit.is_empty()),
-        ..Song::default()
-    }
+    let line = runs.iter().map(text).collect::<String>().trim().to_owned();
+    (!line.is_empty()).then_some(Credit::Whole(line))
 }
 
 fn is_artist(run: &Value) -> bool {

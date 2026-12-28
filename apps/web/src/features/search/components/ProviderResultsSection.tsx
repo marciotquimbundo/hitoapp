@@ -54,13 +54,13 @@ export default function ProviderResultsSection({
       )}
       {items.length > 0 && (
         <ProviderResults
+          cover={resultCovers(selected)}
           items={items}
           saved={discovery.saved}
           selection={discovery.selection}
           pending={discovery.pending}
           canPlay={selected.manifest.capabilities.includes("sources")}
           service={service}
-          cover={resultCovers(selected)}
           onSelect={(hit, intent) => void discovery.select(hit, intent)}
         />
       )}
