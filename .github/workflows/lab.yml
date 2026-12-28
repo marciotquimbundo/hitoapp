@@ -1,0 +1,39 @@
+name: Covers in the browser
+on:
+  push:
+    branches: ["lab-covers"]
+permissions:
+  contents: read
+jobs:
+  style:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/compiler-cache
+      - run: docker compose --profile tools build rust
+      - run: docker compose --profile tools run --rm rust cargo fmt --all --check
+  shots:
+    strategy:
+      fail-fast: false
+      matrix: { side: [before, after] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/compiler-cache
+      - if: matrix.side == 'before'
+        run: |
+          rm -rf apps/web/src apps/server crates plugins
+          git checkout e02f4ebc84f592d732480849294a9ab98c74d770 -- apps/web/src apps/server crates plugins docs/openapi.json
+          git status --short | head -40
+      - run: make web-install
+      - run: docker compose --profile tools run --rm node node /workspace/scripts/audio-fixtures.mjs --e2e
+      - run: docker compose --profile e2e up --build -d e2e-server
+      - run: mkdir -p shots && chmod 777 shots
+      - run: docker compose --profile e2e run --rm -e RESULT_COVER_SHOTS=/workspace/shots browser npx playwright test result-covers provider-featured
+        continue-on-error: ${{ matrix.side == 'before' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.side }}", path: shots }
