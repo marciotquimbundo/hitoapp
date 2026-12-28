@@ -11,7 +11,7 @@ import type { Player } from "../../playback/model";
 type Work = {
   generation: number;
   search: AbortController | null;
-  adoption: AbortController | null;
+  adoptions: Map<string, AbortController>;
   saved: ReadonlyMap<string, Schema<"Recording">>;
 };
 export type SelectionIntent = "play" | "save" | "play_next" | "queue";
@@ -21,6 +21,23 @@ export type ProviderSelection = {
   pending: boolean;
   error: string;
 };
+
+const selectionKey = (id: string, intent: SelectionIntent) =>
+  JSON.stringify([id, intent]);
+
+function withSelection(
+  selections: readonly ProviderSelection[],
+  next: ProviderSelection,
+) {
+  return [
+    ...selections.filter(
+      (selection) =>
+        selection.id !== next.id ||
+        (selection.pending && selection.intent !== next.intent),
+    ),
+    next,
+  ];
+}
 type Results = {
   owner: Work;
   generation: number;
@@ -32,7 +49,7 @@ type Results = {
   pending: boolean;
   error: string;
   saved: ReadonlyMap<string, Schema<"Recording">>;
-  selection: ProviderSelection | null;
+  selections: readonly ProviderSelection[];
 };
 
 export function useDiscovery(
@@ -44,7 +61,12 @@ export function useDiscovery(
     JSON.stringify([account, connection?.id, connection?.revision]),
   );
   const owner = useMemo<Work>(
-    () => ({ generation: 0, search: null, adoption: null, saved: new Map() }),
+    () => ({
+      generation: 0,
+      search: null,
+      adoptions: new Map(),
+      saved: new Map(),
+    }),
     [scope],
   );
   const [snapshot, setSnapshot] = useState<Results | null>(null);
@@ -62,8 +84,8 @@ export function useDiscovery(
     )
       return false;
     owner.search?.abort();
-    owner.adoption?.abort();
-    owner.adoption = null;
+    for (const adoption of owner.adoptions.values()) adoption.abort();
+    owner.adoptions.clear();
     const controller = new AbortController();
     owner.search = controller;
     const generation = ++owner.generation;
@@ -79,7 +101,7 @@ export function useDiscovery(
       pending: Boolean(query),
       error: "",
       saved: owner.saved,
-      selection: null,
+      selections: [],
     };
     setSnapshot(initial);
     if (!query) {
@@ -151,12 +173,13 @@ export function useDiscovery(
     intent: SelectionIntent,
   ) {
     const request = scope.capture();
+    const key = selectionKey(hit.id, intent);
     if (
       !request.active() ||
       !current ||
       current.generation !== owner.generation ||
       owner.search ||
-      owner.adoption ||
+      owner.adoptions.has(key) ||
       (intent !== "save" &&
         !connection?.manifest.capabilities.includes("sources")) ||
       !connection?.manifest.capabilities.includes("search") ||
@@ -165,7 +188,7 @@ export function useDiscovery(
       return null;
     const generation = owner.generation;
     const controller = new AbortController();
-    owner.adoption = controller;
+    owner.adoptions.set(key, controller);
     const signal = AbortSignal.any([request.signal, controller.signal]);
     const active = () =>
       request.active() && owner.generation === generation && !signal.aborted;
@@ -177,10 +200,18 @@ export function useDiscovery(
             : value,
         );
     };
-    update((value) => ({
-      ...value,
-      selection: { id: hit.id, intent, pending: true, error: "" },
-    }));
+    const settle = (pending: boolean, error: string) =>
+      update((value) => ({
+        ...value,
+        selections: withSelection(value.selections, {
+          id: hit.id,
+          intent,
+          pending,
+          error,
+        }),
+      }));
+    settle(true, "");
+    let failure = "";
     try {
       const play = intent === "play" ? player.prepareSelection() : null;
       const recording = await pluginsApi.adopt(
@@ -202,15 +233,7 @@ export function useDiscovery(
           ? player.addToQueue?.(recording)
           : player.playNext?.(recording));
       else if (play || queueing)
-        update((value) => ({
-          ...value,
-          selection: {
-            id: hit.id,
-            intent,
-            pending: false,
-            error: `No source is ready to ${play ? "play" : "queue"}. This track was added to your library.`,
-          },
-        }));
+        failure = `No source is ready to ${play ? "play" : "queue"}. This track was added to your library.`;
       if (!active()) return null;
       log.info("discovery.selection_completed", {
         account_id: account,
@@ -219,24 +242,11 @@ export function useDiscovery(
       });
       return recording;
     } catch (error) {
-      update((value) => ({
-        ...value,
-        selection: {
-          id: hit.id,
-          intent,
-          pending: false,
-          error: errorMessage(error),
-        },
-      }));
+      failure = errorMessage(error);
       return null;
     } finally {
-      if (owner.adoption === controller) owner.adoption = null;
-      update((value) => ({
-        ...value,
-        selection: value.selection
-          ? { ...value.selection, pending: false }
-          : null,
-      }));
+      if (owner.adoptions.get(key) === controller) owner.adoptions.delete(key);
+      settle(false, failure);
     }
   }
   return {
@@ -248,7 +258,7 @@ export function useDiscovery(
     pending: current?.pending ?? false,
     error: current?.error ?? "",
     saved: current?.saved ?? new Map<string, Schema<"Recording">>(),
-    selection: current?.selection ?? null,
+    selections: current?.selections ?? [],
     select,
     search: (query: string) => loadPage(query, [null], 0, null),
     next: () => turn(1),

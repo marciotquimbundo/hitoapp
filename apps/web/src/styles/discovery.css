@@ -132,6 +132,20 @@
   border-radius: 50%;
   color: var(--ink);
 }
+.provider-result .provider-play[aria-busy="true"],
+.provider-result-action .text-link[aria-busy="true"] {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .provider-busy {
+    animation: provider-busy-spin 1s linear infinite;
+  }
+}
+@keyframes provider-busy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .provider-duration {
   min-height: 1px;
   font-size: 14px;

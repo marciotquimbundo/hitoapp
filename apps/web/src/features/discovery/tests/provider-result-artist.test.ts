@@ -28,7 +28,7 @@ function show(items: Schema<"ProviderRecording">[]) {
     createElement(ProviderResults, {
       items,
       saved: new Map([["owned", saved]]),
-      selection: null,
+      selections: [],
       pending: false,
       canPlay: true,
       service: "Video service",

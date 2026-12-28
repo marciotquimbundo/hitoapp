@@ -1,7 +1,7 @@
 import type { Schema } from "../../../shared/schema";
 import { useLayoutEffect, useRef } from "react";
 import { Link, router } from "@inertiajs/react";
-import { Play } from "lucide-react";
+import { LoaderCircle, Play } from "lucide-react";
 
 import type { ProviderSelection, SelectionIntent } from "../hooks/useDiscovery";
 import ActionMenu from "../../../shared/ui/ActionMenu";
@@ -14,7 +14,7 @@ const knownArtist = (artist: string | null | undefined) =>
 type ResultProps = {
   hit: Schema<"ProviderRecording">;
   saved?: Schema<"Recording">;
-  selection: ProviderSelection | null;
+  selections: readonly ProviderSelection[];
   disabled: boolean;
   canPlay: boolean;
   service: string;
@@ -23,7 +23,7 @@ type ResultProps = {
 function ProviderResult({
   hit,
   saved,
-  selection,
+  selections,
   disabled,
   canPlay,
   service,
@@ -33,8 +33,15 @@ function ProviderResult({
   const save = useRef<HTMLButtonElement>(null);
   const savedLink = useRef<HTMLAnchorElement>(null);
   const restore = useRef<SelectionIntent | null>(null);
+  const own = selections.filter((selection) => selection.id === hit.id);
+  const pendingFor = (intent: SelectionIntent) =>
+    own.some((selection) => selection.pending && selection.intent === intent);
+  const playing = pendingFor("play");
+  const saving = pendingFor("save");
+  const current = own.at(-1) ?? null;
   useLayoutEffect(() => {
     if (!restore.current || disabled) return;
+    if (restore.current === "play" ? playing : saving) return;
     const intent = restore.current;
     restore.current = null;
     if (
@@ -49,13 +56,12 @@ function ProviderResult({
           : save.current
       )?.focus();
     }
-  }, [disabled, saved]);
+  }, [disabled, playing, saving, saved]);
   function select(intent: SelectionIntent) {
     const button = intent === "play" ? play.current : save.current;
     if (document.activeElement === button) restore.current = intent;
     onSelect(hit, intent);
   }
-  const current = selection?.id === hit.id ? selection : null;
   const duration =
     hit.duration_ms == null ? null : time(hit.duration_ms / 1000);
   const where = saved ? "in your library" : "not in your library";
@@ -117,10 +123,15 @@ function ProviderResult({
         data-unplayable={canPlay ? undefined : ""}
         ref={play}
         aria-label={`Play ${hit.title}`}
-        disabled={disabled || !canPlay}
+        aria-busy={playing || undefined}
+        disabled={disabled || playing || !canPlay}
         onClick={() => select("play")}
       >
-        <Play size={14} fill="currentColor" />
+        {playing ? (
+          <LoaderCircle className="provider-busy" size={16} />
+        ) : (
+          <Play size={14} fill="currentColor" />
+        )}
       </button>
       <div className="provider-result-action">
         {saved ? (
@@ -138,10 +149,11 @@ function ProviderResult({
             className="text-link"
             ref={save}
             aria-label={`Add ${hit.title} to library`}
-            disabled={disabled}
+            aria-busy={saving || undefined}
+            disabled={disabled || saving}
             onClick={() => select("save")}
           >
-            Add to library
+            {saving ? "Adding…" : "Add to library"}
           </button>
         )}
       </div>
@@ -158,17 +170,17 @@ function ProviderResult({
               }
             : {
                 label: "Add to library",
-                disabled,
+                disabled: disabled || saving,
                 onSelect: () => select("save"),
               },
           {
             label: "Play next",
-            disabled: disabled || !canPlay,
+            disabled: disabled || !canPlay || pendingFor("play_next"),
             onSelect: () => select("play_next"),
           },
           {
             label: "Add to queue",
-            disabled: disabled || !canPlay,
+            disabled: disabled || !canPlay || pendingFor("queue"),
             onSelect: () => select("queue"),
           },
         ]}
@@ -194,7 +206,7 @@ function ProviderResult({
 export default function ProviderResults({
   items,
   saved,
-  selection,
+  selections,
   pending,
   canPlay,
   service,
@@ -202,13 +214,12 @@ export default function ProviderResults({
 }: {
   items: Schema<"ProviderRecording">[];
   saved: ReadonlyMap<string, Schema<"Recording">>;
-  selection: ProviderSelection | null;
+  selections: readonly ProviderSelection[];
   pending: boolean;
   canPlay: boolean;
   service: string;
   onSelect: ResultProps["onSelect"];
 }) {
-  const disabled = pending || Boolean(selection?.pending);
   return (
     <ol
       className="provider-results"
@@ -220,8 +231,8 @@ export default function ProviderResults({
           key={hit.id}
           hit={hit}
           saved={saved.get(hit.id)}
-          selection={selection}
-          disabled={disabled}
+          selections={selections}
+          disabled={pending}
           canPlay={canPlay}
           service={service}
           onSelect={onSelect}
