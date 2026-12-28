@@ -1,0 +1,27 @@
+name: Covers contract and tests
+on:
+  push:
+    branches: ["lab-covers-final"]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/compiler-cache
+      - run: docker compose --profile tools build rust
+      - run: docker compose --profile tools run --rm rust cargo fmt --all --check
+      - run: docker compose --profile tools run --rm rust cargo test --locked -p hito-core --test plugins -- result_artwork
+        if: always()
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/compiler-cache
+      - run: docker compose --profile tools build rust
+      - run: docker compose --profile tools run --rm rust cargo run --locked --quiet -p hito-server --example export_contract > /tmp/openapi.json
+      - run: cmp /tmp/openapi.json docs/openapi.json
+      - run: docker compose --profile tools run --rm rust cargo clippy --locked -p hito-core -p hito-server -p hito-plugin-youtube --all-targets -- -D warnings
