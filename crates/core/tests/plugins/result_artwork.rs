@@ -3,7 +3,6 @@ use hito_core::test_support::featured_service::{Cover, FeaturedServer};
 use hito_core::test_support::support;
 use hito_core::{Error, UpdateAutomaticLookups};
 use hito_plugin_sdk::Capability;
-use serde_json::json;
 
 async fn searchable() -> FeaturedServer {
     FeaturedServer::with_capabilities(
@@ -30,12 +29,18 @@ async fn a_page_of_result_covers_is_fetched_in_turn_and_remembered() {
             assert_eq!(cover.unwrap().content_type, "image/png");
         }
     }
-    let requests = server.artwork_requests();
-    assert_eq!(requests.len(), ids.len());
-    assert_eq!(
-        requests[0].body,
-        json!({"entity": "recording", "provider_id": "result-0"})
-    );
+    let mut asked: Vec<_> = server
+        .artwork_requests()
+        .into_iter()
+        .map(|request| {
+            assert_eq!(request.body["entity"], "recording");
+            request.body["provider_id"].as_str().unwrap().to_owned()
+        })
+        .collect();
+    asked.sort();
+    let mut expected = ids.clone();
+    expected.sort();
+    assert_eq!(asked, expected);
 }
 
 #[tokio::test]

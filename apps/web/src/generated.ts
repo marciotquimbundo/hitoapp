@@ -17128,12 +17128,13 @@ export interface operations {
     };
     result_artwork: {
         parameters: {
-            query?: never;
+            query: {
+                revision: number;
+                recording: string;
+            };
             header?: never;
             path: {
                 id: string;
-                revision: number;
-                recording: string;
             };
             cookie?: never;
         };

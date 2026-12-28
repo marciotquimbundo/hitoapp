@@ -13111,7 +13111,7 @@
           },
           {
             "name": "revision",
-            "in": "path",
+            "in": "query",
             "required": true,
             "schema": {
               "type": "integer",
@@ -13120,7 +13120,7 @@
           },
           {
             "name": "recording",
-            "in": "path",
+            "in": "query",
             "required": true,
             "schema": {
               "type": "string"

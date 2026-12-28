@@ -14,6 +14,7 @@ use utoipa::IntoParams;
 
 #[derive(Deserialize, IntoParams)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct ResultArtworkQuery {
     revision: i64,
     recording: String,
