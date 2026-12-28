@@ -122,7 +122,11 @@ export async function featuredShelfFixture() {
       case "/fixture/v1/artwork":
         response
           .writeHead(200, { "content-type": "image/png" })
-          .end(asked?.provider_id === "cover-mix" ? cover : undefined);
+          .end(
+            asked?.provider_id === "cover-mix" || asked?.entity === "recording"
+              ? cover
+              : undefined,
+          );
         return;
       case "/fixture/v1/playlists/detail": {
         const reference =

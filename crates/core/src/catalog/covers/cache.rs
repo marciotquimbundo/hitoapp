@@ -23,12 +23,7 @@ struct Cover {
 }
 
 impl CoverCache {
-    pub(super) fn get(
-        &self,
-        installation: &str,
-        revision: i64,
-        artwork: &str,
-    ) -> Option<Artwork> {
+    pub(super) fn get(&self, installation: &str, revision: i64, artwork: &str) -> Option<Artwork> {
         let mut covers = self.0.lock().ok()?;
         covers.clock += 1;
         let clock = covers.clock;

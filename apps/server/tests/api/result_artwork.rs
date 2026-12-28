@@ -26,7 +26,12 @@ async fn a_result_cover_is_authenticated_checked_and_private_to_the_connection_o
     assert_eq!((status, kind.as_str()), (StatusCode::OK, "image/png"));
     assert!(bytes.starts_with(b"\x89PNG"));
 
-    for bad in ["", "?revision=1", "?recording=result", "?revision=x&recording=a"] {
+    for bad in [
+        "",
+        "?revision=1",
+        "?recording=result",
+        "?revision=x&recording=a",
+    ] {
         assert_eq!(
             image(&setup.app, Some(&setup.token), &format!("{base}{bad}"))
                 .await

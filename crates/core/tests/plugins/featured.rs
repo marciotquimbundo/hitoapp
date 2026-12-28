@@ -9,7 +9,11 @@ use hito_plugin_sdk::FeaturedKind;
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
-pub(super) async fn connect(hito: &Services, actor: &Actor, server: &FeaturedServer) -> PluginInstallation {
+pub(super) async fn connect(
+    hito: &Services,
+    actor: &Actor,
+    server: &FeaturedServer,
+) -> PluginInstallation {
     let service = hito
         .plugins
         .offer_service(

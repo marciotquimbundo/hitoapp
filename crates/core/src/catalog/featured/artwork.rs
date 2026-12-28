@@ -30,6 +30,13 @@ impl Catalog {
         if !self.automatic_service_contact_allowed(actor).await? {
             return Err(Error::NotFound);
         }
-        service_cover(&operation, &request, &self.featured_covers, installation, revision).await
+        service_cover(
+            &operation,
+            &request,
+            &self.featured_covers,
+            installation,
+            revision,
+        )
+        .await
     }
 }

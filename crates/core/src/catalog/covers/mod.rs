@@ -44,7 +44,14 @@ impl Catalog {
             .result_cover_turns
             .enter_within(actor.id(), TURN_WAIT)
             .await?;
-        service_cover(&operation, &request, &self.result_covers, installation, revision).await
+        service_cover(
+            &operation,
+            &request,
+            &self.result_covers,
+            installation,
+            revision,
+        )
+        .await
     }
 }
 

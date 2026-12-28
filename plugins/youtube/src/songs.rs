@@ -1,4 +1,8 @@
-use crate::{Error, media::Client, recordings::{Credit, SearchEntry}};
+use crate::{
+    Error,
+    media::Client,
+    recordings::{Credit, SearchEntry},
+};
 use axum::{body::Bytes, http::StatusCode};
 use futures_util::StreamExt;
 use serde_json::{Value, json};
@@ -8,7 +12,8 @@ use url::Url;
 const ENDPOINT: &str = "https://music.youtube.com/youtubei/v1/search?prettyPrint=false";
 const CLIENT_VERSION: &str = "1.20260707.12.00";
 const ONLY_SONGS: &str = "EgWKAQIIAWoKEAoQAxAEEAkQBQ==";
-const FIRST_PAGE: &str = "/contents/tabbedSearchResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer/contents";
+const FIRST_PAGE: &str =
+    "/contents/tabbedSearchResultsRenderer/tabs/0/tabRenderer/content/sectionListRenderer/contents";
 const NEXT_PAGE: &str = "/continuationContents/musicShelfContinuation";
 const PAGE_ROWS: u16 = 20;
 const MAX_PAGES: u16 = 3;
@@ -76,9 +81,7 @@ impl Listing {
             "clientName": "WEB_REMIX", "clientVersion": CLIENT_VERSION, "hl": "en"
         }});
         let url = Url::parse(ENDPOINT).map_err(|_| Error::Unavailable)?;
-        let response = client
-            .json(&url, Bytes::from(question.to_string()))
-            .await?;
+        let response = client.json(&url, Bytes::from(question.to_string())).await?;
         if response.status() != StatusCode::OK {
             return Err(Error::UpstreamRejected);
         }

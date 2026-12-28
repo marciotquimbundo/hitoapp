@@ -32,19 +32,19 @@ fn plain(text: &str) -> Value {
 
 fn row(id: &str, runs: Vec<Value>) -> Value {
     json!({"musicResponsiveListItemRenderer": {
-        "playlistItemData": {"videoId": id},
-        "flexColumns": [
-            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": format!("Listed {id}")}]}}},
-            {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": runs}}}
-        ]}})
+    "playlistItemData": {"videoId": id},
+    "flexColumns": [
+        {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": format!("Listed {id}")}]}}},
+        {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": runs}}}
+    ]}})
 }
 
 fn first_page(rows: Vec<Value>, next: Option<&str>) -> Value {
     json!({"contents": {"tabbedSearchResultsRenderer": {"tabs": [{"tabRenderer": {"content": {
-        "sectionListRenderer": {"contents": [
-            {"itemSectionRenderer": {}},
-            {"musicShelfRenderer": shelf(rows, next)}
-        ]}}}}]}}})
+    "sectionListRenderer": {"contents": [
+        {"itemSectionRenderer": {}},
+        {"musicShelfRenderer": shelf(rows, next)}
+    ]}}}}]}}})
 }
 
 fn shelf(rows: Vec<Value>, next: Option<&str>) -> Value {
@@ -129,9 +129,16 @@ async fn songs_come_from_the_music_listing_with_their_artists_and_length() {
         ),
         row(
             "HitoSong003",
-            vec![plain("Unlinked singer"), plain(" • "), plain("Not a length")],
+            vec![
+                plain("Unlinked singer"),
+                plain(" • "),
+                plain("Not a length"),
+            ],
         ),
-        row("HitoSong009", vec![artist("Someone else"), plain(" • "), plain("1:00")]),
+        row(
+            "HitoSong009",
+            vec![artist("Someone else"), plain(" • "), plain("1:00")],
+        ),
     ];
     let (page, host, logs) = search(
         bare(&["HitoSong004", "HitoSong003", "HitoSong002", "HitoSong001"]),
@@ -148,7 +155,11 @@ async fn songs_come_from_the_music_listing_with_their_artists_and_length() {
         found,
         [
             ("HitoSong001", "Owned singer, Owned guest", Some(179_000)),
-            ("HitoSong002", "Owned singer & Unlinked guest", Some(3_723_000)),
+            (
+                "HitoSong002",
+                "Owned singer & Unlinked guest",
+                Some(3_723_000)
+            ),
             ("HitoSong003", "Unlinked singer", None),
             ("HitoSong009", "Someone else", Some(60_000)),
             ("HitoSong004", "Unknown artist", None),
@@ -204,9 +215,10 @@ async fn longer_searches_follow_the_listing_to_its_next_page() {
 
 #[tokio::test]
 async fn an_unusable_listing_leaves_the_search_results_as_they_were() {
-    let hostile = vec![
-        row("HitoSong001", vec![artist("Owned\u{7}singer"), plain(" • "), plain("1:00")]),
-    ];
+    let hostile = vec![row(
+        "HitoSong001",
+        vec![artist("Owned\u{7}singer"), plain(" • "), plain("1:00")],
+    )];
     for reply in [
         Reply::raw("403 Forbidden", &[], b""),
         Reply::raw("200 OK", &[("Content-Type", "text/html")], b"<html>"),
