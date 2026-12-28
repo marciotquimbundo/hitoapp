@@ -25,6 +25,7 @@ import { topResultKind } from "../model/ranking";
 
 const FEW_LIBRARY_RESULTS = 3;
 const TRACK_PREVIEW = 8;
+const CARD_PREVIEW = 6;
 
 export default function SearchPage({
   user,
@@ -72,6 +73,7 @@ export default function SearchPage({
   });
   const top = topResult(
     topKind,
+    query,
     artistResults,
     artist_groups.items,
     releases.items,
@@ -96,9 +98,10 @@ export default function SearchPage({
   const showTracks = scope === "all" || scope === "tracks";
   const showAlbums = scope === "all" || scope === "albums";
   const showArtists = scope === "artists" || (scope === "all" && !showTop);
+  const preview = scope === "all" ? CARD_PREVIEW : null;
   const otherArtists =
     scope === "all" && top?.kind === "artist"
-      ? artistResults.slice(1)
+      ? artistResults.filter((artist) => artist.key !== top.artist.key)
       : artistResults;
   return (
     <div className="search-page">
@@ -163,17 +166,33 @@ export default function SearchPage({
                       tracks={recordings.items}
                       total={recordings.total}
                       limit={scope === "all" ? TRACK_PREVIEW : null}
+                      query={query}
                       playlists={playlists}
                       mutate={mutate}
                       onShowAll={() => setScope("tracks")}
                     />
                   )}
                 </div>
-                {showAlbums && <AlbumResults releases={releases.items} />}
+                {showAlbums && (
+                  <AlbumResults
+                    releases={releases.items}
+                    total={releases.total}
+                    limit={preview}
+                    query={query}
+                    onShowAll={() => setScope("albums")}
+                  />
+                )}
                 {(showArtists ||
                   (scope === "all" && otherArtists.length > 0)) && (
                   <ArtistResults
                     artists={showArtists ? artistResults : otherArtists}
+                    complete={
+                      artist_groups.items.length >= artist_groups.total &&
+                      artists.items.length >= artists.total
+                    }
+                    limit={preview}
+                    query={query}
+                    onShowAll={() => setScope("artists")}
                   />
                 )}
               </>
@@ -205,6 +224,20 @@ export default function SearchPage({
                   </Link>
                 ) : null}
               </EmptyState>
+            )}
+            {found && !sending && providers.providers.length > 0 && (
+              <div className="search-more">
+                {providers.providers.map((provider) => (
+                  <Button
+                    key={provider.id}
+                    onClick={() => toggleService(provider)}
+                  >
+                    Find more on{" "}
+                    {service_names[provider.service_id] ??
+                      provider.manifest.name}
+                  </Button>
+                ))}
+              </div>
             )}
             {sending && (
               <ProviderResultsSection

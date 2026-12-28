@@ -680,3 +680,68 @@ test("album links in the top result and album cards encode the album id", () => 
     within(albums).getByRole("link", { name: /Tide/ }).getAttribute("href"),
   ).toBe("/albums/a%2Fb%20c");
 });
+
+test("album and artist previews open every match they were sent", () => {
+  const release = props().releases!.items[0];
+  render(
+    createElement(
+      SearchPage,
+      props({
+        releases: {
+          items: Array.from({ length: 24 }, (_, index) => ({
+            ...release,
+            id: `album-${index}`,
+            title: `Tide ${index}`,
+          })),
+          total: 40,
+          offset: 0,
+          limit: 24,
+        },
+      }),
+    ),
+  );
+  const albums = () => screen.getByRole("region", { name: "Albums" });
+  expect(albums().querySelectorAll(".search-card")).toHaveLength(6);
+  fireEvent.click(screen.getByRole("button", { name: "Show all 40 albums" }));
+  expect(albums().querySelectorAll(".search-card")).toHaveLength(24);
+  expect(
+    within(albums())
+      .getByRole("link", { name: "See all matching albums" })
+      .getAttribute("href"),
+  ).toBe("/albums?q=tide");
+});
+
+test("a full page from a service can be extended without losing what is shown", async () => {
+  const hits = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      id: `remote-${index}`,
+      title: `Provider tide ${index}`,
+      artist: "Remote",
+    }));
+  const asked: number[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === SETTINGS) return new Response("{}", { status: 500 });
+      const { limit } = JSON.parse(init?.body as string) as { limit: number };
+      asked.push(limit);
+      return Response.json({ items: hits(limit) });
+    }),
+  );
+  render(createElement(SearchPage, props(connected)));
+  fireEvent.click(screen.getByRole("button", { name: "Find more on Home" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "See all results from Home" }),
+  );
+  const more = await screen.findByRole("button", {
+    name: "Show more from Home",
+  });
+  expect(document.querySelectorAll(".provider-result")).toHaveLength(20);
+  fireEvent.click(more);
+  await screen.findByRole("button", { name: "Play Provider tide 49" });
+  expect(document.querySelectorAll(".provider-result")).toHaveLength(50);
+  expect(asked).toEqual([20, 50]);
+  expect(
+    screen.queryByRole("button", { name: "Show more from Home" }),
+  ).toBeNull();
+});

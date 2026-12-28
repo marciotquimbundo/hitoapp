@@ -38,7 +38,7 @@ const SUMMARY_HEAD: &str = "), associations AS (
     SELECT c.user_id, c.id AS artist_id, appearance.release_id FROM selected c
     CROSS JOIN account_artist_releases appearance ON appearance.user_id = c.user_id AND appearance.artist_id = c.id
 ), counts AS (
-    SELECT c.user_id, c.id, c.library_id, c.name, c.added_rank, count(DISTINCT ar.release_id) AS release_count, min(ar.release_id) AS cover_release
+    SELECT c.user_id, c.id, c.library_id, c.name, c.added_rank, c.relevance, count(DISTINCT ar.release_id) AS release_count, min(ar.release_id) AS cover_release
     FROM selected c LEFT JOIN associations ar ON ar.user_id = c.user_id AND ar.artist_id = c.id GROUP BY c.id
 ) SELECT c.id, c.library_id, c.name, c.release_count,
     (SELECT count(DISTINCT recording_id) FROM (
@@ -162,7 +162,15 @@ fn selected(
         ));
     }
     let mut query = ChosenRecordings::new(actor);
-    query.push(", selected AS (SELECT c.*, c.rowid AS added_rank FROM account_artists c");
+    query.push(", selected AS (SELECT c.*, c.rowid AS added_rank, ");
+    browse.push_relevance(
+        &mut query,
+        actor,
+        "c.rowid",
+        "account_artists_fts",
+        &[("name", "c.name")],
+    );
+    query.push(" FROM account_artists c");
     browse.filter(&mut query, actor, "c", "account_artists_fts", "name")?;
     query.push(HAS_CREDITS);
     if let Some(id) = id {
@@ -174,7 +182,7 @@ fn selected(
             .push(" ORDER BY ")
             .push(match sort {
                 CatalogSort::Recent => "c.rowid DESC, c.id",
-                _ => "c.name COLLATE NOCASE, c.id",
+                _ => "relevance, c.name COLLATE NOCASE, c.id",
             })
             .push(" LIMIT ")
             .push_bind(limit)
@@ -190,7 +198,7 @@ fn selected(
     query.push(SUMMARY_TAIL);
     query.push(match sort {
         CatalogSort::Recent => "c.added_rank DESC, c.id",
-        _ => "c.name COLLATE NOCASE, c.id",
+        _ => "c.relevance, c.name COLLATE NOCASE, c.id",
     });
     Ok(query)
 }

@@ -39,10 +39,29 @@ function GroupHead({
   );
 }
 
+function MoreInLibrary({
+  path,
+  query,
+  label,
+}: {
+  path: string;
+  query: string;
+  label: string;
+}) {
+  return (
+    <div className="search-more">
+      <Link className="button" href={`${path}?q=${encodeURIComponent(query)}`}>
+        See all matching {label}
+      </Link>
+    </div>
+  );
+}
+
 export function TrackResults({
   tracks,
   total,
   limit,
+  query,
   playlists,
   mutate,
   onShowAll,
@@ -50,12 +69,14 @@ export function TrackResults({
   tracks: Schema<"Recording">[];
   total: number;
   limit: number | null;
+  query: string;
   playlists: Schema<"Playlist">[];
   mutate: Mutate;
   onShowAll: () => void;
 }) {
   if (tracks.length === 0) return null;
   const shown = limit === null ? tracks : tracks.slice(0, limit);
+  const beyond = limit === null && shown.length < total;
   return (
     <section className="search-group" aria-labelledby="search-tracks">
       <GroupHead
@@ -66,34 +87,46 @@ export function TrackResults({
             ? { label: `Show all ${total}`, onClick: onShowAll }
             : undefined
         }
-        note={
-          limit === null && shown.length < total
-            ? resultCount(shown.length, total)
-            : undefined
-        }
+        note={beyond ? resultCount(shown.length, total) : undefined}
       />
       <TrackResultRows
         tracks={shown.map((track) => ({ ...track, row_id: track.id }))}
         playlists={playlists}
         mutate={mutate}
       />
+      {beyond && <MoreInLibrary path="/library" query={query} label="tracks" />}
     </section>
   );
 }
 
 export function AlbumResults({
   releases,
-  heading = "Albums",
+  total,
+  limit,
+  query,
+  onShowAll,
 }: {
   releases: Schema<"Release">[];
-  heading?: string;
+  total: number;
+  limit: number | null;
+  query: string;
+  onShowAll: () => void;
 }) {
   if (releases.length === 0) return null;
+  const shown = limit === null ? releases : releases.slice(0, limit);
   return (
     <section className="search-group" aria-labelledby="search-albums">
-      <GroupHead id="search-albums" title={heading} />
+      <GroupHead
+        id="search-albums"
+        title="Albums"
+        more={
+          limit !== null && shown.length < total
+            ? { label: `Show all ${total} albums`, onClick: onShowAll }
+            : undefined
+        }
+      />
       <div className="search-cards">
-        {releases.map((release) => (
+        {shown.map((release) => (
           <Link
             key={release.id}
             className="search-card"
@@ -121,23 +154,41 @@ export function AlbumResults({
           </Link>
         ))}
       </div>
+      {limit === null && shown.length < total && (
+        <MoreInLibrary path="/albums" query={query} label="albums" />
+      )}
     </section>
   );
 }
 
 export function ArtistResults({
   artists,
-  heading = "Artists",
+  complete,
+  limit,
+  query,
+  onShowAll,
 }: {
   artists: ArtistHit[];
-  heading?: string;
+  complete: boolean;
+  limit: number | null;
+  query: string;
+  onShowAll: () => void;
 }) {
   if (artists.length === 0) return null;
+  const shown = limit === null ? artists : artists.slice(0, limit);
   return (
     <section className="search-group" aria-labelledby="search-artists">
-      <GroupHead id="search-artists" title={heading} />
+      <GroupHead
+        id="search-artists"
+        title="Artists"
+        more={
+          limit !== null && (shown.length < artists.length || !complete)
+            ? { label: "Show all artists", onClick: onShowAll }
+            : undefined
+        }
+      />
       <div className="search-cards">
-        {artists.map((artist) => (
+        {shown.map((artist) => (
           <Link
             key={artist.key}
             className="search-card"
@@ -162,6 +213,9 @@ export function ArtistResults({
           </Link>
         ))}
       </div>
+      {limit === null && !complete && (
+        <MoreInLibrary path="/artists" query={query} label="artists" />
+      )}
     </section>
   );
 }

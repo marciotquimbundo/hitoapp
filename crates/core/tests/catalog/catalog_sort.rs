@@ -485,3 +485,62 @@ async fn a_personal_release_title_of_unknown_album_sorts_by_name_for_that_accoun
         ["Echo", "india", "delta", "foxtrot"]
     );
 }
+
+#[tokio::test]
+async fn a_search_without_a_sort_leads_with_the_closest_match() {
+    let (_dir, hito, actor, library, music) = library("relevance-host").await;
+    let song = |title, artist, audio| Song {
+        title,
+        artist,
+        album: "Shared album",
+        date: None,
+        audio,
+    };
+    for song in [
+        song("A night out", "Yan", 1),
+        song("Nightfall", "Yan", 2),
+        song("Zulu", "Night", 3),
+        song("Night", "Yan", 4),
+        song("Elsewhere", "Yan", 5),
+    ] {
+        write_song(&music, &song);
+    }
+    scan(&hito, &actor, &library).await;
+    let titles = |sort| {
+        let search = Search {
+            q: Some(" NIGHT ".into()),
+            sort,
+            ..Search::default()
+        };
+        async {
+            hito.catalog
+                .recordings(&actor, search)
+                .await
+                .unwrap()
+                .items
+                .into_iter()
+                .map(|track| track.title)
+                .collect::<Vec<_>>()
+        }
+    };
+    assert_eq!(
+        titles(None).await,
+        ["Night", "Zulu", "Nightfall", "A night out"]
+    );
+    assert_eq!(
+        titles(Some(CatalogSort::Title)).await,
+        ["A night out", "Night", "Nightfall", "Zulu"]
+    );
+    let artists = hito
+        .catalog
+        .artists(
+            &actor,
+            Browse {
+                q: Some("night".into()),
+                ..Browse::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(artists.items[0].name, "Night");
+}

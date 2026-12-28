@@ -216,7 +216,7 @@ test("a service result can be queued from its row menu", async ({
       json: { ...recordings[0], available: true, plays_from_services: true },
     }),
   );
-  await page.getByRole("button", { name: "YouTube" }).click();
+  await page.getByRole("button", { name: "YouTube", exact: true }).click();
   await expect(page.getByText("Night drive")).toBeVisible();
   await page.getByRole("button", { name: "Actions for Night drive" }).click();
   await page.getByRole("menuitem", { name: "Add to queue" }).click();

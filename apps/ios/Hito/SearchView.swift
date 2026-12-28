@@ -13,6 +13,8 @@ struct SearchView: View {
     @State private var service: PluginConnection?
     @State private var remote: [PluginResult] = []
     @State private var remoteState = RemoteState.idle
+    @State private var remoteHasMore = false
+    @State private var extendingRemote = false
     @State private var searchFailed = false
     @State private var attempt = 0
     @State private var adopting: Set<Adoption> = []
@@ -328,6 +330,11 @@ struct SearchView: View {
                 .frame(minHeight: 60)
                 .accessibilityElement(children: .contain)
             }
+            if remoteHasMore {
+                TextAction(title: extendingRemote ? "Searching \(plugin.name)…" : "Show more from \(plugin.name)") { Task { await extendRemote(plugin) } }
+                    .disabled(extendingRemote)
+                    .padding(.top, 6)
+            }
         }
         .padding(.trailing, -8)
     }
@@ -340,6 +347,7 @@ struct SearchView: View {
 
     private func searchRemote() async {
         remote = []
+        remoteHasMore = false
         adoptNote = nil
         guard let service, !query.isEmpty, let api = model.api else {
             remoteState = .idle
@@ -349,14 +357,33 @@ struct SearchView: View {
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled else { return }
         do {
-            let found = try await Plugins(api: api).search(service.id, revision: service.revision, query: query)
+            let found = try await Plugins(api: api).search(service.id, revision: service.revision, query: query, limit: SearchScope.servicePage)
             guard !Task.isCancelled else { return }
             remote = found
+            remoteHasMore = found.count >= SearchScope.servicePage
             remoteState = .idle
         } catch is CancellationError {
         } catch {
             guard !Task.isCancelled else { return }
             remoteState = error as? HitoAPI.Problem == .credentialsRequired ? .credentials : .failed
+            model.handle(error)
+        }
+    }
+
+    private func extendRemote(_ plugin: PluginConnection) async {
+        guard let api = model.api, !extendingRemote else { return }
+        let asked = query
+        extendingRemote = true
+        defer { extendingRemote = false }
+        do {
+            let found = try await Plugins(api: api).search(plugin.id, revision: plugin.revision, query: asked, limit: SearchScope.serviceLimit)
+            guard asked == query, service?.id == plugin.id else { return }
+            let known = Set(remote.map(\.id))
+            remote += found.filter { !known.contains($0.id) }
+            remoteHasMore = false
+        } catch {
+            guard asked == query, service?.id == plugin.id else { return }
+            adoptNote = PluginTrouble.message(error, otherwise: "\(plugin.name) couldn't load more results. Try again.")
             model.handle(error)
         }
     }

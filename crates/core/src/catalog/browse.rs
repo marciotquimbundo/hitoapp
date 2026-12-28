@@ -1,5 +1,5 @@
 use super::CatalogSort;
-use super::search::{scoped_terms, search_terms};
+use super::search::{Opening, scoped_terms, search_terms};
 use crate::{Actor, Result};
 use serde::Deserialize;
 use sqlx::{QueryBuilder, Sqlite};
@@ -23,6 +23,23 @@ impl Browse {
             self.offset.unwrap_or(0).max(0),
             self.limit.unwrap_or(60).clamp(1, 200),
         )
+    }
+
+    pub(super) fn push_relevance(
+        &self,
+        query: &mut QueryBuilder<'_, Sqlite>,
+        actor: &Actor,
+        row: &str,
+        index: &str,
+        columns: &[(&str, &str)],
+    ) {
+        match Opening::of(self.q.as_deref()).filter(|_| self.sort.is_none()) {
+            Some(opening) => opening.push_rank(query, row, index, columns, Some(actor)),
+            None => {
+                query.push("0");
+            }
+        }
+        query.push(" AS relevance");
     }
 
     pub(super) fn filter(

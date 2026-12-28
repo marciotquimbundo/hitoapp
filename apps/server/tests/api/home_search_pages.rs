@@ -149,7 +149,9 @@ async fn search_page_groups_library_results_and_lists_nothing_without_a_query() 
     assert!(props["artists"]["items"].is_array());
     assert!(props["connections"].is_array());
     assert!(props["service_names"].is_object());
-    assert!(props["recordings"]["items"].as_array().unwrap().len() <= 8);
+    assert!(props["recordings"]["items"].as_array().unwrap().len() <= 50);
+    assert_eq!(props["recordings"]["limit"], 50);
+    assert_eq!(props["releases"]["limit"], 24);
 
     let empty = page(&app, "/search", Some(&token), None).await;
     assert_eq!(empty["props"]["query"], "");

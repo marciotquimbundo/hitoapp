@@ -59,7 +59,7 @@ impl Catalog {
     #[tracing::instrument(level = "debug", skip_all, err(Debug), fields(account_id = actor.id(), host_device = self.host.as_str()))]
     pub async fn recordings(&self, actor: &Actor, search: Search) -> Result<Page<Recording>> {
         let order = match search.sort.unwrap_or_default() {
-            CatalogSort::Title => "title COLLATE NOCASE, r.id",
+            CatalogSort::Title => "relevance, title COLLATE NOCASE, r.id",
             CatalogSort::Recent => "added_rank DESC, r.id",
             CatalogSort::Artist => "artist COLLATE NOCASE, title COLLATE NOCASE, r.id",
             CatalogSort::Album => "album_missing, album COLLATE NOCASE, title COLLATE NOCASE, r.id",
@@ -71,6 +71,11 @@ impl Catalog {
         let offset = search.offset.unwrap_or(0).max(0);
         let limit = search.limit.unwrap_or(100).clamp(1, 200);
         let terms = search_terms(search.q.as_deref().unwrap_or_default())?;
+        let opening = search
+            .sort
+            .is_none()
+            .then(|| Opening::of(search.q.as_deref()))
+            .flatten();
         let mut count = QueryBuilder::new("SELECT sum(n) FROM (SELECT count(*) AS n");
         filters(&mut count, &self.host, actor, &search, &terms, false, false);
         count.push(" UNION ALL SELECT count(*) AS n");
@@ -102,8 +107,28 @@ impl Catalog {
             query.push(" AS artist_id, ");
             push_plays_from_services(&mut query, actor.id());
             query.push(
-                " AS plays_from_services, COALESCE(l.liked, 0) AS liked, r.rowid AS added_rank",
+                " AS plays_from_services, COALESCE(l.liked, 0) AS liked, r.rowid AS added_rank, ",
             );
+            match &opening {
+                Some(opening) if personal => opening.push_rank(
+                    &mut query,
+                    "p.id",
+                    "personal_recordings_fts",
+                    &[("title", "p.title"), ("artist", "p.artist")],
+                    Some(actor),
+                ),
+                Some(opening) => opening.push_rank(
+                    &mut query,
+                    "r.rowid",
+                    "recordings_fts",
+                    &[("title", "r.title"), ("artist", "r.artist")],
+                    None,
+                ),
+                None => {
+                    query.push("0");
+                }
+            }
+            query.push(" AS relevance");
             filters(
                 &mut query, &self.host, actor, &search, &terms, personal, true,
             );
@@ -125,6 +150,64 @@ impl Catalog {
             offset,
             limit,
         })
+    }
+}
+
+pub(super) struct Opening {
+    phrase: String,
+    length: i64,
+}
+
+impl Opening {
+    pub(super) fn of(query: Option<&str>) -> Option<Self> {
+        let phrase = query?.split_whitespace().collect::<Vec<_>>().join(" ");
+        phrase.chars().any(char::is_alphanumeric).then(|| Self {
+            length: phrase.chars().count() as i64,
+            phrase: phrase.replace('"', "\"\""),
+        })
+    }
+
+    pub(super) fn push_rank(
+        &self,
+        query: &mut QueryBuilder<'_, Sqlite>,
+        row: &str,
+        index: &str,
+        columns: &[(&str, &str)],
+        scope: Option<&Actor>,
+    ) {
+        let fields = columns.len() as i64;
+        let unmatched = 2 * fields;
+        query.push("min(").push_bind(unmatched);
+        for (position, (column, value)) in columns.iter().enumerate() {
+            let exact = position as i64;
+            let field = format!("{{{column}}}");
+            let terms = format!("^ \"{}\" *", self.phrase);
+            let terms = match scope {
+                Some(actor) => scoped_terms(actor, &field, &terms),
+                None => format!("{field}: ({terms})"),
+            };
+            query
+                .push(", CASE WHEN ")
+                .push(row)
+                .push(" IN (SELECT rowid FROM ")
+                .push(index)
+                .push(" WHERE ")
+                .push(index)
+                .push(" MATCH ")
+                .push_bind(terms)
+                .push(") THEN CASE WHEN length(")
+                .push(value)
+                .push(") = ")
+                .push_bind(self.length)
+                .push(" THEN ")
+                .push_bind(exact)
+                .push(" ELSE ")
+                .push_bind(exact + fields)
+                .push(" END ELSE ")
+                .push_bind(unmatched)
+                .push(" END");
+        }
+        query.push(")");
     }
 }
 

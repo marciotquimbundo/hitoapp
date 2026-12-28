@@ -124,6 +124,8 @@ fun SearchScreen(
     var service by remember { mutableStateOf<PluginConnection?>(null) }
     var remote by remember { mutableStateOf<List<PluginResult>>(emptyList()) }
     var remoteState by remember { mutableStateOf(RemoteSearchState.Idle) }
+    var remoteHasMore by remember { mutableStateOf(false) }
+    var extendingRemote by remember { mutableStateOf(false) }
     var searchFailed by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
     var searchingLibrary by remember { mutableStateOf(false) }
@@ -211,6 +213,7 @@ fun SearchScreen(
 
     LaunchedEffect(query, service?.id, api) {
         remote = emptyList()
+        remoteHasMore = false
         adoptNote = null
         val selectedService = service
         val currentApi = api
@@ -221,11 +224,14 @@ fun SearchScreen(
         remoteState = RemoteSearchState.Searching
         delay(350L)
         try {
-            remote = Plugins(currentApi).search(
+            val found = Plugins(currentApi).search(
                 id = selectedService.id,
                 revision = selectedService.revision,
-                query = query
+                query = query,
+                limit = SearchScope.SERVICE_PAGE
             )
+            remote = found
+            remoteHasMore = found.size >= SearchScope.SERVICE_PAGE
             remoteState = RemoteSearchState.Idle
         } catch (error: CancellationException) {
             throw error
@@ -896,6 +902,51 @@ fun SearchScreen(
                                 }
                             }
                         )
+                    }
+                }
+
+                if (remoteHasMore) {
+                    item(key = "remote_more") {
+                        TextAction(
+                            title = if (extendingRemote) {
+                                "Searching ${selectedPlugin.name}…"
+                            } else {
+                                "Show more from ${selectedPlugin.name}"
+                            }
+                        ) {
+                            val currentApi = api
+                            if (currentApi != null && !extendingRemote) {
+                                val asked = query
+                                extendingRemote = true
+                                scope.launch {
+                                    try {
+                                        val found = Plugins(currentApi).search(
+                                            id = selectedPlugin.id,
+                                            revision = selectedPlugin.revision,
+                                            query = asked,
+                                            limit = SearchScope.SERVICE_LIMIT
+                                        )
+                                        if (asked == text.trim() && service?.id == selectedPlugin.id) {
+                                            val known = remote.map { it.id }.toSet()
+                                            remote = remote + found.filter { it.id !in known }
+                                            remoteHasMore = false
+                                        }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        if (asked == text.trim() && service?.id == selectedPlugin.id) {
+                                            adoptNote = PluginTrouble.message(
+                                                error,
+                                                otherwise = "${selectedPlugin.name} couldn't load more results. Try again."
+                                            )
+                                        }
+                                        model.handle(error)
+                                    } finally {
+                                        extendingRemote = false
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

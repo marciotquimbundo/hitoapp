@@ -282,7 +282,7 @@ fn track_only(sort: CatalogSort) -> Error {
 
 fn selection_order(sort: CatalogSort) -> Result<String> {
     Ok(match sort {
-        CatalogSort::Title => "a.title COLLATE NOCASE, a.id".into(),
+        CatalogSort::Title => "relevance, a.title COLLATE NOCASE, a.id".into(),
         CatalogSort::Recent => "a.rowid DESC, a.id".into(),
         CatalogSort::Artist => {
             "a.artist IS NULL, a.artist COLLATE NOCASE, a.title COLLATE NOCASE, a.id".into()
@@ -297,7 +297,7 @@ fn selection_order(sort: CatalogSort) -> Result<String> {
 
 fn summary_order(sort: CatalogSort) -> Result<&'static str> {
     Ok(match sort {
-        CatalogSort::Title => "a.title COLLATE NOCASE, a.id",
+        CatalogSort::Title => "a.relevance, a.title COLLATE NOCASE, a.id",
         CatalogSort::Recent => "a.added_rank DESC, a.id",
         CatalogSort::Artist => {
             "a.artist IS NULL, a.artist COLLATE NOCASE, a.title COLLATE NOCASE, a.id"
@@ -388,9 +388,15 @@ pub(crate) fn selected(
     browse: &Browse,
     id: Option<&str>,
 ) -> Result<QueryBuilder<'static, Sqlite>> {
-    let mut query = QueryBuilder::new(
-        "WITH selected AS (SELECT a.*, a.rowid AS added_rank FROM account_releases a",
+    let mut query = QueryBuilder::new("WITH selected AS (SELECT a.*, a.rowid AS added_rank, ");
+    browse.push_relevance(
+        &mut query,
+        actor,
+        "a.rowid",
+        "account_releases_fts",
+        &[("title", "a.title"), ("artist", "a.artist")],
     );
+    query.push(" FROM account_releases a");
     browse.filter(
         &mut query,
         actor,

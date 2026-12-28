@@ -325,10 +325,10 @@ class Plugins(
         api.delete<Revision, Unit>(listOf("api", "v1", "plugins", id), Revision(revision))
     }
 
-    suspend fun search(id: String, revision: Int, query: String): List<PluginResult> =
+    suspend fun search(id: String, revision: Int, query: String, limit: Int = 10): List<PluginResult> =
         api.post<Search, Found>(
             listOf("api", "v1", "plugins", id, "search"),
-            Search(installationRevision = revision, query = query, limit = 10)
+            Search(installationRevision = revision, query = query, limit = limit)
         ).items
 
     suspend fun adopt(id: String, revision: Int, result: String): Track =
