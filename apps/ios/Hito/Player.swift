@@ -37,7 +37,10 @@ final class Player {
     }
 
     private(set) var queue = PlayQueue() {
-        didSet { announce() }
+        didSet {
+            announce()
+            continueWithSimilar()
+        }
     }
     private(set) var state = State.idle {
         didSet { announce() }
@@ -113,6 +116,8 @@ final class Player {
     private let network = NWPathMonitor()
     private let upcoming: UpcomingTracks
     @ObservationIgnored private var pace = AnnouncementPace()
+    @ObservationIgnored private var similar: SimilarSongs?
+    @ObservationIgnored private var findingSimilar: Task<Void, Never>?
     @ObservationIgnored private var announcing: Task<Void, Never>?
 
     var buffering: Bool { stalls.buffering }
@@ -275,7 +280,66 @@ final class Player {
         chapters = Dictionary(anchors.map { ($0.recordingId, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
+    func playFromSearch(_ track: Track, among tracks: [Track]) {
+        guard SimilarSongs.enabled(account: account) else {
+            return play(tracks, at: tracks.firstIndex { $0.id == track.id } ?? 0, from: "Search")
+        }
+        play([track], at: 0, from: "Search")
+        similar = SimilarSongs(api: api, seed: track.id)
+        continueWithSimilar()
+    }
+
+    private func stopSimilar() {
+        findingSimilar?.cancel()
+        findingSimilar = nil
+        similar = nil
+    }
+
+    private func continueWithSimilar() {
+        guard !stopped, findingSimilar == nil, let similar,
+              queue.repeatMode == .off || queue.list.count <= 1,
+              queue.queued.count + queue.upNext.count < SimilarSongs.lookahead,
+              SimilarSongs.enabled(account: account) else { return }
+        findingSimilar = Task { [weak self] in
+            for wait in [2.0, 6.0, nil] {
+                do {
+                    let tracks = try await similar.next()
+                    guard let self, !Task.isCancelled else { return }
+                    self.findingSimilar = nil
+                    if tracks.isEmpty {
+                        self.similar = nil
+                    } else {
+                        self.extend(with: tracks)
+                    }
+                    return
+                } catch {
+                    guard let self, !Task.isCancelled else { return }
+                    if let problem = error as? HitoAPI.Problem, self.handleSessionFailure(problem) {
+                        self.stopSimilar()
+                        return
+                    }
+                }
+                guard let wait else { break }
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+            }
+            guard let self else { return }
+            self.log.info("player.similar_failed")
+            self.stopSimilar()
+            self.notice = "Similar songs couldn't be loaded. This queue ends after the songs in it."
+        }
+    }
+
+    private func extend(with tracks: [Track]) {
+        if queue.upNext.isEmpty { invalidatePrequeue() }
+        queue.append(tracks)
+        remember()
+        publish()
+        log.info("player.similar_added count=\(tracks.count, privacy: .public)")
+    }
+
     func play(_ tracks: [Track], at index: Int, from context: String, playlist: Playlist? = nil, startingAt seconds: Double = 0) {
+        stopSimilar()
         if interruption.isInterrupted {
             interruption.requestPause()
         } else {
@@ -440,6 +504,7 @@ final class Player {
     }
 
     func clearUpcoming() {
+        stopSimilar()
         invalidatePrequeue()
         queue.clearUpcoming()
         failureWalk.reset()
@@ -623,6 +688,7 @@ final class Player {
     }
 
     private func stopPlayback() {
+        stopSimilar()
         interruption.invalidate()
         interruptionNeedsReopen = false
         interruptedTrackID = nil
@@ -656,6 +722,7 @@ final class Player {
         memory.forget()
         StreamingQuality.clearPreferred(account: account)
         LyricChoices.clearAccountPreferences(account: account)
+        SimilarSongs.clearPreference(account: account)
         UpcomingTracks.clearClientTag(account: account)
     }
 

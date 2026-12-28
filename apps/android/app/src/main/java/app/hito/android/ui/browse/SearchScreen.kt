@@ -555,7 +555,7 @@ fun SearchScreen(
                                 item(key = "top_track_${first.id}") {
                                     TopTrackCard(
                                         track = first,
-                                        onPlay = { player?.play(listOf(first), at = 0, from = "Search") },
+                                        onPlay = { player?.playFromSearch(first, among = listOf(first)) },
                                         onLongClick = { menuTrack = first }
                                     )
                                 }
@@ -590,13 +590,13 @@ fun SearchScreen(
                                 .semantics { heading() }
                         )
                     }
-                    itemsIndexed(shown, key = { _, track -> "track_${track.id}" }) { index, track ->
+                    itemsIndexed(shown, key = { _, track -> "track_${track.id}" }) { _, track ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .combinedClickable(
-                                    onClick = { player?.play(shown, at = index, from = "Search") },
+                                    onClick = { player?.playFromSearch(track, among = shown) },
                                     onLongClick = { menuTrack = track }
                                 ),
                             verticalAlignment = Alignment.CenterVertically
@@ -851,7 +851,7 @@ fun SearchScreen(
                                             )
                                             remote = remote.filterNot { it.id == result.id }
                                             if (track.available) {
-                                                player?.play(listOf(track), at = 0, from = "Search")
+                                                player?.playFromSearch(track, among = listOf(track))
                                                 adoptNote = null
                                             } else {
                                                 adoptNote = "No source is ready to play ${track.title} yet. It was added to your library."

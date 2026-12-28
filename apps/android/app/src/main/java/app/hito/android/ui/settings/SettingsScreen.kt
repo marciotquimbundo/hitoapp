@@ -532,7 +532,7 @@ fun PrivacyScreen(modifier: Modifier = Modifier) {
                 if (serviceSearch != null) {
                     SettingRow(
                         title = "Search connected services",
-                        detail = "Sends search text and album track details to connected plugins."
+                        detail = "Sends search text, album track details and artist or genre names to connected plugins."
                     ) {
                         SettingSwitch(
                             checked = serviceSearch,

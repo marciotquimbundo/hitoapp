@@ -84,6 +84,7 @@ import app.hito.android.ui.theme.HitoTypography
 import app.hito.android.ui.theme.tnum
 import app.hito.kit.api.HitoAPI
 import app.hito.kit.lyrics.LyricChoices
+import app.hito.kit.queue.SimilarSongs
 import app.hito.kit.playback.StreamingQuality
 import app.hito.kit.plugins.Plugins
 import app.hito.kit.profile.Device
@@ -951,6 +952,7 @@ fun PlaybackSettingsScreen(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
 
     var automaticLyrics by remember { mutableStateOf<Boolean?>(null) }
+    var similarSongs by remember { mutableStateOf<Boolean?>(null) }
     var streaming by remember { mutableStateOf<StreamingQuality?>(null) }
     var order by remember { mutableStateOf<SourceOrder.Order?>(null) }
     var keep by remember { mutableStateOf<KeepPlayedTracks?>(null) }
@@ -1205,6 +1207,22 @@ fun PlaybackSettingsScreen(modifier: Modifier = Modifier) {
                             detail = currentKeep.space
                         )
                     }
+                }
+            }
+
+            SettingsGroup(title = "Search") {
+                SettingRow(
+                    title = "Keep playing similar songs",
+                    detail = "After a song you play from Search, Hito plays random songs of the same genre, similar artists and the same artist."
+                ) {
+                    SettingSwitch(
+                        checked = similarSongs ?: SimilarSongs.enabled(model.keyValueStore, player.account),
+                        label = "Keep playing similar songs",
+                        onCheckedChange = { on ->
+                            SimilarSongs.setEnabled(on, model.keyValueStore, player.account)
+                            similarSongs = on
+                        }
+                    )
                 }
             }
 

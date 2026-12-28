@@ -161,6 +161,11 @@ class PlayQueue {
         }
     }
 
+    fun append(tracks: List<Track>) {
+        list = list + tracks
+        original = original + tracks
+    }
+
     fun playNext(track: Track) {
         queued = queued + track
     }

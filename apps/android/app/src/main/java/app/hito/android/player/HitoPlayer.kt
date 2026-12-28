@@ -60,6 +60,7 @@ import app.hito.kit.queue.Announcement
 import app.hito.kit.queue.AnnouncementPace
 import app.hito.kit.queue.PlayQueue
 import app.hito.kit.queue.QueueMemory
+import app.hito.kit.queue.SimilarSongs
 import app.hito.kit.queue.UpcomingTracks
 import app.hito.kit.queue.lookup
 import java.io.ByteArrayOutputStream
@@ -72,6 +73,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -672,6 +674,8 @@ class HitoPlayer(
     private val upcoming: UpcomingTracks
     private val pace = AnnouncementPace()
     private var announcing: Job? = null
+    private var similar: SimilarSongs? = null
+    private var findingSimilar: Job? = null
     private var currentArtwork: Bitmap? = null
 
     val current: Track?
@@ -725,6 +729,7 @@ class HitoPlayer(
         if (shouldAnnounce) {
             announce()
         }
+        continueWithSimilar()
     }
 
     private fun setState(next: State) {
@@ -890,6 +895,69 @@ class HitoPlayer(
         chapters = map
     }
 
+    fun playFromSearch(track: Track, among: List<Track>) {
+        if (stopped) return
+        if (!SimilarSongs.enabled(store, account)) {
+            play(among, at = among.indexOfFirst { it.id == track.id }.coerceAtLeast(0), from = "Search")
+            return
+        }
+        play(listOf(track), at = 0, from = "Search")
+        similar = SimilarSongs(api, seed = track.id)
+        continueWithSimilar()
+    }
+
+    private fun stopSimilar() {
+        findingSimilar?.cancel()
+        findingSimilar = null
+        similar = null
+    }
+
+    private fun continueWithSimilar() {
+        val songs = similar ?: return
+        if (stopped || findingSimilar != null) return
+        if (playQueue.repeatMode != PlayQueue.RepeatMode.OFF && playQueue.list.size > 1) return
+        if (playQueue.queued.size + playQueue.upNext.size >= SimilarSongs.LOOKAHEAD) return
+        if (!SimilarSongs.enabled(store, account)) return
+        val finding = scope.launch(start = CoroutineStart.LAZY) { findSimilar(songs) }
+        findingSimilar = finding
+        finding.start()
+    }
+
+    private suspend fun findSimilar(songs: SimilarSongs) {
+        for (wait in listOf(2_000L, 6_000L, null)) {
+            try {
+                val tracks = songs.next()
+                if (similar !== songs) return
+                findingSimilar = null
+                if (tracks.isEmpty()) similar = null else extend(tracks)
+                return
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (similar !== songs) return
+                if (error is HitoAPI.Problem && handleSessionFailure(error)) {
+                    findingSimilar = null
+                    similar = null
+                    return
+                }
+            }
+            if (wait != null) delay(wait)
+        }
+        HitoLogger.info(CATEGORY, "player.similar_failed")
+        findingSimilar = null
+        similar = null
+        _notice.value = "Similar songs couldn't be loaded. This queue ends after the songs in it."
+    }
+
+    private fun extend(tracks: List<Track>) {
+        if (playQueue.upNext.isEmpty()) invalidatePrequeue()
+        playQueue.append(tracks)
+        syncQueueSnapshot()
+        remember()
+        publish()
+        HitoLogger.info(CATEGORY, "player.similar_added", "count" to tracks.size)
+    }
+
     fun play(
         tracks: List<Track>,
         at: Int = 0,
@@ -898,6 +966,7 @@ class HitoPlayer(
         startingAt: Double = 0.0
     ) {
         if (stopped) return
+        stopSimilar()
         if (interruption.isInterrupted) {
             interruption.requestPause()
         } else {
@@ -1082,6 +1151,7 @@ class HitoPlayer(
     }
 
     fun clearUpcoming() {
+        stopSimilar()
         invalidatePrequeue()
         playQueue.clearUpcoming()
         failureWalk.reset()
@@ -1261,6 +1331,7 @@ class HitoPlayer(
     }
 
     private fun stopPlayback() {
+        stopSimilar()
         interruption.invalidate()
         interruptionNeedsReopen = false
         interruptedTrackID = null
@@ -1294,6 +1365,7 @@ class HitoPlayer(
         memory.forget()
         StreamingQuality.clearPreferred(store, account)
         LyricChoices.clearAccountPreferences(store, account)
+        SimilarSongs.clearPreference(store, account)
         UpcomingTracks.clearClientTag(store, account)
     }
 
