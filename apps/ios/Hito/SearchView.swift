@@ -216,7 +216,7 @@ struct SearchView: View {
         if scope == .all {
             switch top {
             case .artist: if let topArtist { TopResult(artist: topArtist).artistActions(topArtist, detail: topArtist.countLabel) }
-            case .track: if let first = tracks.items.first { TopTrack(track: first) { model.player?.play([first], at: 0, from: "Search") }.trackActions(first) }
+            case .track: if let first = tracks.items.first { TopTrack(track: first) { model.player?.playFromSearch(first, among: [first]) }.trackActions(first) }
             case .album: if let first = albums.first { NavigationLink(value: first) { TopAlbum(album: first) }.buttonStyle(.wholeLabel).albumActions(first) }
             case nil: EmptyView()
             }
@@ -266,10 +266,10 @@ struct SearchView: View {
         let shown = limited ? Array(tracks.items.prefix(SearchScope.trackPreview)) : tracks.items
         return VStack(alignment: .leading, spacing: 0) {
             Text("Tracks").font(Theme.heading).padding(.top, 4).padding(.bottom, 14).accessibilityAddTraits(.isHeader)
-            ForEach(Array(shown.enumerated()), id: \.element.id) { index, track in
+            ForEach(shown, id: \.id) { track in
                 HStack(spacing: 0) {
                     Button {
-                        model.player?.play(shown, at: index, from: "Search")
+                        model.player?.playFromSearch(track, among: shown)
                     } label: {
                         SearchRow(track: track, isCurrent: model.player?.current?.id == track.id)
                     }
@@ -397,7 +397,7 @@ struct SearchView: View {
             let track = try await Plugins(api: api).adopt(plugin.id, revision: plugin.revision, result: result.id)
             remote.removeAll { $0.id == result.id }
             if play && track.available {
-                model.player?.play([track], at: 0, from: "Search")
+                model.player?.playFromSearch(track, among: [track])
                 adoptNote = nil
             } else {
                 adoptNote = play ? "No source is ready to play \(track.title) yet. It was added to your library." : "Added \(track.title) to your library."

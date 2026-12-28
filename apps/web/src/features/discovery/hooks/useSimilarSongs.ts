@@ -6,11 +6,14 @@ export const SIMILAR_SONGS = "similar-songs";
 
 export type SimilarSongs = (track: Track) => QueueSupply | undefined;
 
+export const similarSongsOn = (account: string) =>
+  readAccountSwitch(SIMILAR_SONGS, account);
+
 export function useSimilarSongs(
   account: string,
   player: SimilarPlayer,
 ): SimilarSongs {
-  const enabled = () => readAccountSwitch(SIMILAR_SONGS, account);
+  const enabled = () => similarSongsOn(account);
   return (track) =>
     enabled() ? similarSupply(account, track, player, enabled) : undefined;
 }

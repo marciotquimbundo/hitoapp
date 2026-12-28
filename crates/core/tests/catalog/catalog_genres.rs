@@ -209,3 +209,71 @@ async fn a_removed_file_leaves_its_genre_tiles_and_pages() {
         Err(Error::NotFound)
     ));
 }
+
+#[tokio::test]
+async fn a_song_is_followed_by_others_of_its_genre_and_never_by_itself() {
+    let (_directory, hito, actor, library_id, music) = library("recording-radio").await;
+    for (number, (title, artist, genre)) in [
+        ("Seed", "Ana", Some("Fado")),
+        ("Same artist", "Ana", Some("Jazz")),
+        ("Same genre", "Bia", Some("Fado")),
+        ("Also fado", "Caio", Some("fado")),
+        ("Other genre", "Dora", Some("Jazz")),
+        ("No genre", "Eva", None),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        tag(
+            &music.join(format!("{number}.wav")),
+            number as i16 + 1,
+            (title, "Album", artist),
+            genre,
+        );
+    }
+    scan(&hito, &actor, &library_id).await;
+    let all = hito
+        .catalog
+        .recordings(&actor, hito_core::Search::default())
+        .await
+        .unwrap()
+        .items;
+    let id = |title: &str| {
+        all.iter()
+            .find(|track| track.title == title)
+            .unwrap()
+            .id
+            .clone()
+    };
+    let titles = |radio: hito_core::RecordingRadio| {
+        let mut titles: Vec<_> = radio.tracks.into_iter().map(|track| track.title).collect();
+        titles.sort();
+        titles
+    };
+    let radio = hito
+        .artist_catalog
+        .recording_radio(&actor, &id("Seed"), Default::default())
+        .await
+        .unwrap();
+    assert!(radio.service_tracks.is_empty());
+    assert_eq!(titles(radio), ["Also fado", "Same artist", "Same genre"]);
+
+    let radio = hito
+        .artist_catalog
+        .recording_radio(
+            &actor,
+            &id("Seed"),
+            hito_core::StartRecordingRadio {
+                heard: vec![id("Also fado"), id("Same artist")],
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(titles(radio), ["Same genre"]);
+    assert!(matches!(
+        hito.artist_catalog
+            .recording_radio(&actor, "not-a-recording", Default::default())
+            .await,
+        Err(Error::NotFound)
+    ));
+}
