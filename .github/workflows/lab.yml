@@ -1,0 +1,26 @@
+name: Final compile
+on:
+  push:
+    branches: ["lab-final-fuller"]
+permissions:
+  contents: read
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/compiler-cache
+      - run: docker compose --profile tools build rust
+      - run: docker compose --profile tools run --rm rust cargo fmt --all --check
+      - run: docker compose --profile tools run --rm rust cargo clippy --locked -p hito-core -p hito-server --all-targets -- -D warnings
+      - name: Contract matches
+        run: docker compose --profile tools run --rm rust cargo run --locked --quiet -p hito-server --example export_contract > /tmp/openapi.json && diff -q /tmp/openapi.json docs/openapi.json
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: cd apps/android && chmod +x gradlew && ./gradlew --no-daemon :app:compileDebugKotlin :hitokit:compileTestKotlin
