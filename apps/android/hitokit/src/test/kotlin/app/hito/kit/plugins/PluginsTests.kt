@@ -2,6 +2,7 @@ package app.hito.kit.plugins
 
 import app.hito.kit.FakeServer
 import app.hito.kit.api.HitoAPI
+import app.hito.kit.api.QueryParam
 import app.hito.kit.connection.ServerAddressInput
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
@@ -347,5 +348,28 @@ class PluginsTests {
         val body = fake.requests.first().jsonObject!!
         assertEquals("d9", body["accept_manifest_digest"]?.jsonPrimitive?.content)
         assertEquals("key-1", body["bearer_token"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun aResultCoverIsAskedOnlyOfAPluginWithCovers() {
+        val result = PluginResult(id = "p 1", title = "Remote Song", artist = "Unknown artist")
+        fun connection(vararg capabilities: String) = PluginConnection(
+            id = "i1",
+            name = "Owned",
+            capabilities = capabilities.toList(),
+            health = PluginConnection.Health.OK,
+            revision = 4,
+            checkedAt = null
+        )
+        assertEquals(
+            PluginCover(
+                path = listOf("api", "v1", "plugins", "i1", "recording-artwork"),
+                query = listOf(QueryParam("revision", "4"), QueryParam("recording", "p 1"))
+            ),
+            connection("search", "artwork").cover(result)
+        )
+        assertNull(connection("search").cover(result))
+        assertNull(result.knownArtist)
+        assertEquals("Remote Band", PluginResult(id = "p2", title = "Song", artist = "Remote Band").knownArtist)
     }
 }

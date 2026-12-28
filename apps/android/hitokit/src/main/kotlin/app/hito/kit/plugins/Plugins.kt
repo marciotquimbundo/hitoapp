@@ -1,7 +1,9 @@
 package app.hito.kit.plugins
 
 import app.hito.kit.api.HitoAPI
+import app.hito.kit.api.QueryParam
 import app.hito.kit.library.Track
+import app.hito.kit.playback.SourceAttachment
 import java.time.Instant
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -77,7 +79,26 @@ data class PluginResult(
     val artist: String,
     @SerialName("duration_ms")
     val durationMs: Int? = null
+) {
+    val knownArtist: String?
+        get() = SourceAttachment.artist(artist)
+}
+
+data class PluginCover(
+    val path: List<String>,
+    val query: List<QueryParam>
 )
+
+fun PluginConnection.cover(result: PluginResult): PluginCover? {
+    if ("artwork" !in capabilities) return null
+    return PluginCover(
+        path = listOf("api", "v1", "plugins", id, "recording-artwork"),
+        query = listOf(
+            QueryParam("revision", revision.toString()),
+            QueryParam("recording", result.id)
+        )
+    )
+}
 
 enum class PluginAccount {
     NOT_CONNECTED,

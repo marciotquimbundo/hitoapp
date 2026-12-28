@@ -19,8 +19,10 @@ mod lifecycle;
 mod logging;
 mod manifest;
 mod music_search;
+mod song_details;
 mod source_links;
 mod sources;
+mod upstream;
 
 #[tokio::test]
 async fn search_uses_an_owned_executable_and_returns_bounded_sdk_recordings() {

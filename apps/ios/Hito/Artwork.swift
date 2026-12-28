@@ -121,6 +121,7 @@ final class ArtworkRetries {
 struct Cover: View {
     @Environment(AppModel.self) private var model
     let path: [String]
+    var query: [URLQueryItem] = []
     var size: CGFloat?
     var radius: CGFloat = 6
     var mark = "note"
@@ -143,10 +144,10 @@ struct Cover: View {
             .clipShape(shape)
             .contentShape(shape)
             .accessibilityHidden(true)
-            .task(id: Retrieval(path: path, revision: subject.map { model.artworkRetries.revisions[$0] ?? 0 } ?? 0, session: model.artworkSessionID)) {
+            .task(id: Retrieval(path: path, query: query, revision: subject.map { model.artworkRetries.revisions[$0] ?? 0 } ?? 0, session: model.artworkSessionID)) {
                 image = nil
                 guard let api = model.api else { return }
-                let request = api.request(path)
+                let request = api.request(path, query: query)
                 let cache = model.artworkCache
                 let retries = model.artworkRetries
                 let cached = await cache.image(request)
@@ -168,6 +169,7 @@ struct Cover: View {
 
     private struct Retrieval: Equatable {
         let path: [String]
+        let query: [URLQueryItem]
         let revision: Int
         let session: UUID
     }

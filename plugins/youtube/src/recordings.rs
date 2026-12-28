@@ -39,6 +39,13 @@ pub(crate) struct SearchEntry {
     duration: Option<f64>,
 }
 
+#[derive(Clone, Default)]
+pub(crate) struct Song {
+    pub(crate) artists: Option<Vec<String>>,
+    pub(crate) artist: Option<String>,
+    pub(crate) duration: Option<f64>,
+}
+
 pub(crate) fn valid_id(id: &str) -> bool {
     id.len() == 11
         && id
@@ -66,6 +73,17 @@ impl SearchEntry {
             channel: self.channel.or(video.channel),
             uploader: self.uploader.or(video.uploader),
             duration: self.duration.or(video.duration),
+        }
+    }
+
+    pub(crate) fn detailed(self, song: Song) -> Self {
+        let artists = self.artists.filter(|artists| !artists.is_empty());
+        let musical = artists.is_some() || self.artist.is_some();
+        Self {
+            artists: if musical { artists } else { song.artists },
+            artist: if musical { self.artist } else { song.artist },
+            duration: self.duration.or(song.duration),
+            ..self
         }
     }
 

@@ -1,5 +1,4 @@
-mod image_host;
-
+use super::upstream::{Host, Reply};
 use crate::{Config, Service};
 use axum::{
     Router,
@@ -10,7 +9,6 @@ use axum::{
 use hito_plugin_sdk::{Capability, Manifest};
 use hito_testkit::logs::LogCapture;
 use http_body_util::BodyExt;
-use image_host::{Host, Reply};
 use serde_json::{Value, json};
 use std::{fs, os::unix::fs::PermissionsExt, path::Path};
 use tower::ServiceExt;
@@ -19,6 +17,7 @@ use tracing_subscriber::prelude::*;
 
 const THUMBNAIL: &[u8] = include_bytes!("../fixtures/hqdefault.jpg");
 const VIDEO: &str = "HitoTone001";
+const HOST: &str = "i.ytimg.com";
 
 struct Harness {
     directory: tempfile::TempDir,
@@ -39,7 +38,7 @@ impl Harness {
         )
         .unwrap();
         fs::set_permissions(&executable, fs::Permissions::from_mode(0o700)).unwrap();
-        let host = Host::start(reply).await;
+        let host = Host::start(HOST, vec![reply]).await;
         let service = Service::with_media_client(Config { executable }, host.client());
         let logs = LogCapture::unbounded();
         let captured = logs.clone();
@@ -136,7 +135,7 @@ async fn recording_artwork_is_the_fixed_hq_thumbnail_fetched_without_the_extract
     assert_eq!(received.len(), 1);
     assert_eq!(received[0].method, "GET");
     assert_eq!(received[0].target, format!("/vi/{VIDEO}/hqdefault.jpg"));
-    assert_eq!(received[0].headers["host"], image_host::HOST);
+    assert_eq!(received[0].headers["host"], HOST);
     assert_eq!(received[0].headers["accept-encoding"], "identity");
     for forbidden in ["authorization", "cookie", "range", "referer"] {
         assert!(!received[0].headers.contains_key(forbidden), "{forbidden}");

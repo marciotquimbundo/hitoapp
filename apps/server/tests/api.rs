@@ -46,6 +46,9 @@ use hito_core::test_support::content_service as provider_fixture;
 #[path = "api/featured.rs"]
 mod featured;
 
+#[path = "api/result_artwork.rs"]
+mod result_artwork;
+
 #[path = "api/source_links.rs"]
 mod source_links;
 

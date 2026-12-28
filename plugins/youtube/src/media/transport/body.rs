@@ -1,6 +1,6 @@
 use axum::body::Bytes;
 use futures_util::Stream;
-use http_body_util::Empty;
+use http_body_util::Full;
 use hyper::{
     body::{Body as _, Incoming},
     client::conn::http1::{Connection, SendRequest},
@@ -15,19 +15,19 @@ use std::{
 use tokio::net::TcpStream;
 use tokio_rustls::client::TlsStream;
 
-type Driver = Connection<TokioIo<TlsStream<TcpStream>>, Empty<Bytes>>;
+type Driver = Connection<TokioIo<TlsStream<TcpStream>>, Full<Bytes>>;
 
 pub(crate) struct Body {
     driver: Option<Pin<Box<Driver>>>,
     incoming: Incoming,
-    _sender: SendRequest<Empty<Bytes>>,
+    _sender: SendRequest<Full<Bytes>>,
 }
 
 impl Body {
     pub(super) fn new(
         driver: Option<Pin<Box<Driver>>>,
         incoming: Incoming,
-        sender: SendRequest<Empty<Bytes>>,
+        sender: SendRequest<Full<Bytes>>,
     ) -> Self {
         Self {
             driver,

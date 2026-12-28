@@ -2,6 +2,7 @@ import type { Schema } from "../../../shared/schema";
 import { Link } from "@inertiajs/react";
 
 import ProviderResults from "../../discovery/components/ProviderResults";
+import { resultCovers } from "../../discovery/api/resultCovers";
 import SectionWarning from "../../../shared/ui/SectionWarning";
 import type { useProviderSearch } from "../hooks/useProviderSearch";
 
@@ -59,6 +60,7 @@ export default function ProviderResultsSection({
           pending={discovery.pending}
           canPlay={selected.manifest.capabilities.includes("sources")}
           service={service}
+          cover={resultCovers(selected)}
           onSelect={(hit, intent) => void discovery.select(hit, intent)}
         />
       )}

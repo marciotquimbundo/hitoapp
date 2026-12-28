@@ -25,6 +25,7 @@ async fn run() -> Result<(), &'static str> {
     let mut listen = SocketAddr::from(([127, 0, 0, 1], 8093));
     let mut executable = PathBuf::from("/opt/yt-dlp/yt-dlp");
     let mut metadata_only = false;
+    let mut song_details = true;
     let mut arguments = std::env::args_os().skip(1);
     while let Some(argument) = arguments.next() {
         match argument.to_str() {
@@ -43,6 +44,7 @@ async fn run() -> Result<(), &'static str> {
                     .ok_or("missing_executable")?;
             }
             Some("--metadata-only") => metadata_only = true,
+            Some("--no-song-details") => song_details = false,
             _ => return Err("invalid_arguments"),
         }
     }
@@ -57,6 +59,11 @@ async fn run() -> Result<(), &'static str> {
         Service::metadata_only(config)
     } else {
         Service::new(config)
+    };
+    let service = if song_details {
+        service
+    } else {
+        service.without_song_details()
     };
     let router = service.router();
     let (drain, drained) = tokio::sync::oneshot::channel();

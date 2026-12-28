@@ -2,6 +2,7 @@ mod artists;
 mod artwork;
 mod availability;
 mod browse;
+mod covers;
 pub(crate) mod credit_members;
 mod featured;
 mod genre_tracks;
@@ -109,5 +110,8 @@ pub struct Catalog {
     pub(crate) cover_art: hito_metadata_musicbrainz::CoverArtClient,
     pub(crate) artist_image: hito_metadata_musicbrainz::ArtistImageClient,
     pub(crate) featured_cache: featured::FeaturedCache,
+    pub(crate) featured_covers: covers::CoverCache,
+    pub(crate) result_covers: covers::CoverCache,
+    pub(crate) result_cover_turns: crate::admission::Accounts,
     pub(crate) preparation_held: Arc<std::sync::atomic::AtomicBool>,
 }

@@ -8,6 +8,7 @@ mod process;
 mod recording;
 mod recordings;
 mod search;
+mod songs;
 
 use axum::{
     Json, Router,
@@ -48,6 +49,7 @@ struct HttpState {
     catalog: Arc<recording::Catalog>,
     media: Arc<media::Relay>,
     artwork: artwork::Fetcher,
+    songs: Option<songs::Listing>,
     audio: bool,
 }
 
@@ -73,6 +75,13 @@ impl Service {
         Self::configured(config, media::Client::new(), false)
     }
 
+    pub fn without_song_details(mut self) -> Self {
+        if let Some(state) = Arc::get_mut(&mut self.state) {
+            state.songs = None;
+        }
+        self
+    }
+
     #[cfg(test)]
     fn with_media_client(config: Config, client: media::Client) -> Self {
         Self::configured(config, Ok(client), true)
@@ -82,6 +91,7 @@ impl Service {
         let extractor = Arc::new(extractor::Extractor::new(config.executable));
         let catalog = Arc::new(recording::Catalog::new(extractor.clone()));
         let artwork = artwork::Fetcher::new(client.clone());
+        let songs = Some(songs::Listing::new(client.clone()));
         let media = Arc::new(media::Relay::new(catalog.clone(), client));
         Self {
             state: Arc::new(HttpState {
@@ -89,6 +99,7 @@ impl Service {
                 catalog,
                 media,
                 artwork,
+                songs,
                 audio,
             }),
         }
@@ -169,7 +180,15 @@ async fn search(
     if request.cursor.is_some() {
         return Err(Error::InvalidRequest);
     }
-    state.extractor.search(request).await.map(Json)
+    let limit = request.limit;
+    let query = request.query.clone();
+    let (entries, songs) = tokio::try_join!(state.extractor.search(request), async {
+        Ok(match &state.songs {
+            Some(songs) => songs.read(&query, limit).await,
+            None => Default::default(),
+        })
+    })?;
+    search::detailed(entries, songs, limit).map(Json)
 }
 
 async fn detail(

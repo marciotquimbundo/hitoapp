@@ -268,6 +268,9 @@ pub async fn open(config: CoreConfig) -> Result<Services> {
         resolution_callers: Default::default(),
         changes: changes.clone(),
         featured_cache: Default::default(),
+        featured_covers: Default::default(),
+        result_covers: Default::default(),
+        result_cover_turns: Default::default(),
         preparation_held: Default::default(),
         local_files: local_files.clone(),
         cover_art: {

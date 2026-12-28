@@ -7,7 +7,7 @@ use axum::{
     body::Bytes,
     http::{Method, Request, Response},
 };
-use http_body_util::Empty;
+use http_body_util::Full;
 use hyper::client::conn::http1;
 use hyper_util::rt::TokioIo;
 use rustls::{ClientConfig, pki_types::ServerName};
@@ -67,11 +67,16 @@ impl Client {
         method: Method,
         selected: Option<Selection>,
     ) -> Result<Response<Body>, Error> {
-        self.send(url, method, "audio/mp4", selected).await
+        self.send(url, method, "audio/mp4", selected, None).await
     }
 
     pub(crate) async fn image(&self, url: &Url) -> Result<Response<Body>, Error> {
-        self.send(url, Method::GET, "image/jpeg", None).await
+        self.send(url, Method::GET, "image/jpeg", None, None).await
+    }
+
+    pub(crate) async fn json(&self, url: &Url, body: Bytes) -> Result<Response<Body>, Error> {
+        self.send(url, Method::POST, "application/json", None, Some(body))
+            .await
     }
 
     async fn send(
@@ -80,6 +85,7 @@ impl Client {
         method: Method,
         accept: &'static str,
         selected: Option<Selection>,
+        json: Option<Bytes>,
     ) -> Result<Response<Body>, Error> {
         let host = url.host_str().ok_or(Error::InvalidMedia)?;
         let name = ServerName::try_from(host.to_owned()).map_err(|_| Error::InvalidMedia)?;
@@ -115,8 +121,11 @@ impl Client {
         if let Some(selected) = selected {
             request = request.header("range", selected.header());
         }
+        if json.is_some() {
+            request = request.header("content-type", "application/json");
+        }
         let request = request
-            .body(Empty::<Bytes>::new())
+            .body(Full::new(json.unwrap_or_default()))
             .map_err(|_| Error::Unavailable)?;
         let mut sending = Box::pin(sender.send_request(request));
         let mut driver = Some(Box::pin(connection));
@@ -152,6 +161,9 @@ impl Client {
             return TcpStream::connect(address)
                 .await
                 .map_err(|_| Error::Unavailable);
+        }
+        if cfg!(test) {
+            return Err(Error::Unavailable);
         }
         TcpStream::connect((host, 443))
             .await

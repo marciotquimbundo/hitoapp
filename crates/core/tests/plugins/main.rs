@@ -21,3 +21,4 @@ mod plugins_protocol;
 mod plugins_refresh;
 mod plugins_rotation;
 mod plugins_transport;
+mod result_artwork;

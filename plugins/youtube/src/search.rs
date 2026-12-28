@@ -1,4 +1,4 @@
-use crate::{Error, process, recordings::SearchEntry};
+use crate::{Error, process, recordings::{SearchEntry, Song}};
 use hito_plugin_sdk::SearchPage;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
@@ -25,11 +25,42 @@ struct Results {
     videos: Vec<SearchEntry>,
 }
 
-pub(crate) fn normalize(bytes: &[u8], query: &str, limit: u16) -> Result<SearchPage, Error> {
-    let results = documents(bytes, query, limit)?;
-    let items = ranked(results, query)
+pub(crate) fn normalize(
+    bytes: &[u8],
+    query: &str,
+    limit: u16,
+) -> Result<Vec<SearchEntry>, Error> {
+    let mut entries = ranked(documents(bytes, query, limit)?, query);
+    entries.truncate(usize::from(limit));
+    page(entries.clone(), limit)?;
+    Ok(entries)
+}
+
+pub(crate) fn detailed(
+    entries: Vec<SearchEntry>,
+    mut songs: HashMap<String, Song>,
+    limit: u16,
+) -> Result<SearchPage, Error> {
+    let entries = entries
         .into_iter()
-        .take(usize::from(limit))
+        .map(|entry| match songs.remove(entry.id()) {
+            Some(song) => {
+                let detailed = entry.clone().detailed(song);
+                if detailed.clone().summary().is_ok() {
+                    detailed
+                } else {
+                    entry
+                }
+            }
+            None => entry,
+        })
+        .collect();
+    page(entries, limit)
+}
+
+fn page(entries: Vec<SearchEntry>, limit: u16) -> Result<SearchPage, Error> {
+    let items = entries
+        .into_iter()
         .map(SearchEntry::summary)
         .collect::<Result<Vec<_>, _>>()?;
     let page = SearchPage {

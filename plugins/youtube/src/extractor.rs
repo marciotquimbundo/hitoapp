@@ -1,5 +1,5 @@
-use crate::{Error, process, search};
-use hito_plugin_sdk::{FailureTracker, HealthReason, SearchPage, SearchRequest};
+use crate::{Error, process, recordings::SearchEntry, search};
+use hito_plugin_sdk::{FailureTracker, HealthReason, SearchRequest};
 use std::{
     path::PathBuf,
     sync::{
@@ -42,7 +42,7 @@ impl Extractor {
         &self.health
     }
 
-    pub(crate) async fn search(&self, request: SearchRequest) -> Result<SearchPage, Error> {
+    pub(crate) async fn search(&self, request: SearchRequest) -> Result<Vec<SearchEntry>, Error> {
         let limit = request.limit;
         let query = request.query.clone();
         self.execute(

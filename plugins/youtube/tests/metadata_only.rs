@@ -132,6 +132,7 @@ impl Host {
             .arg(address.to_string())
             .arg("--executable")
             .arg(executable)
+            .arg("--no-song-details")
             .args(extra)
             .env("RUST_LOG", "info")
             .stdout(Stdio::from(output.try_clone().unwrap()))

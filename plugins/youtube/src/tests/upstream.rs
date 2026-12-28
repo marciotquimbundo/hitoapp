@@ -11,13 +11,12 @@ use tokio::{
     task::JoinHandle,
 };
 
-pub(super) const HOST: &str = "i.ytimg.com";
-
 #[derive(Clone)]
 pub(super) struct Received {
     pub method: String,
     pub target: String,
     pub headers: BTreeMap<String, String>,
+    pub body: Vec<u8>,
 }
 
 pub(super) struct Reply {
@@ -29,6 +28,14 @@ pub(super) struct Reply {
 impl Reply {
     pub fn jpeg(body: &[u8]) -> Self {
         Self::raw("200 OK", &[("Content-Type", "image/jpeg")], body)
+    }
+
+    pub fn json(body: &serde_json::Value) -> Self {
+        Self::raw(
+            "200 OK",
+            &[("Content-Type", "application/json; charset=UTF-8")],
+            body.to_string().as_bytes(),
+        )
     }
 
     pub fn raw(status: &str, headers: &[(&str, &str)], body: &[u8]) -> Self {
@@ -50,9 +57,9 @@ pub(super) struct Host {
 }
 
 impl Host {
-    pub async fn start(reply: Reply) -> Self {
+    pub async fn start(host: &str, replies: Vec<Reply>) -> Self {
         let authority = OwnedAuthority::new();
-        let acceptor = authority.acceptor(HOST);
+        let acceptor = authority.acceptor(host);
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let mut roots = rustls::RootCertStore::empty();
@@ -66,13 +73,13 @@ impl Host {
             .with_no_client_auth();
         let received = Arc::new(Mutex::new(Vec::new()));
         let log = received.clone();
-        let reply = Arc::new(reply);
+        let replies = Arc::new(replies);
         let server = tokio::spawn(async move {
             loop {
                 let (socket, _) = listener.accept().await.unwrap();
                 let acceptor = acceptor.clone();
                 let log = log.clone();
-                let reply = reply.clone();
+                let replies = replies.clone();
                 tokio::spawn(async move {
                     let Ok(Ok(mut stream)) =
                         tokio::time::timeout(Duration::from_secs(2), acceptor.accept(socket)).await
@@ -82,7 +89,11 @@ impl Host {
                     let Ok(request) = read_request(&mut stream).await else {
                         return;
                     };
-                    log.lock().unwrap().push(request);
+                    let reply = {
+                        let mut log = log.lock().unwrap();
+                        log.push(request);
+                        &replies[(log.len() - 1).min(replies.len() - 1)]
+                    };
                     let mut head = format!("HTTP/1.1 {}\r\n", reply.status);
                     for (name, value) in &reply.headers {
                         head.push_str(&format!("{name}: {value}\r\n"));
@@ -99,7 +110,7 @@ impl Host {
         });
         Self {
             received,
-            client: crate::media::Client::for_fixture(tls, HOST, address),
+            client: crate::media::Client::for_fixture(tls, host, address),
             server,
         }
     }
@@ -127,25 +138,42 @@ async fn read_request(
     while !bytes.windows(4).any(|part| part == b"\r\n\r\n") {
         let count = stream.read(&mut buffer).await?;
         if count == 0 || bytes.len() + count > 8192 {
-            return Err(io::Error::other("Invalid owned image request"));
+            return Err(io::Error::other("Invalid owned request"));
         }
         bytes.extend_from_slice(&buffer[..count]);
     }
+    let head = bytes
+        .windows(4)
+        .position(|part| part == b"\r\n\r\n")
+        .unwrap()
+        + 4;
+    let mut body = bytes.split_off(head);
     let text = std::str::from_utf8(&bytes).map_err(|_| io::Error::other("Invalid headers"))?;
     let mut lines = text.split("\r\n");
     let mut start = lines.next().unwrap().split_whitespace();
     let method = start.next().unwrap().to_owned();
     let target = start.next().unwrap().to_owned();
-    let headers = lines
+    let headers: BTreeMap<String, String> = lines
         .take_while(|line| !line.is_empty())
         .map(|line| {
             let (name, value) = line.split_once(':').unwrap();
             (name.to_ascii_lowercase(), value.trim().to_owned())
         })
         .collect();
+    let length = headers
+        .get("content-length")
+        .map_or(0, |value| value.parse::<usize>().unwrap());
+    while body.len() < length {
+        let count = stream.read(&mut buffer).await?;
+        if count == 0 || body.len() + count > 8192 {
+            return Err(io::Error::other("Invalid owned request body"));
+        }
+        body.extend_from_slice(&buffer[..count]);
+    }
     Ok(Received {
         method,
         target,
         headers,
+        body,
     })
 }

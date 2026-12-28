@@ -88,6 +88,19 @@ import Testing
         #expect(fake.requests.first?.object?["revision"] as? Int == 3)
     }
 
+    @Test func aResultCoverIsAskedOnlyOfAPluginWithCovers() {
+        let result = PluginResult(id: "p 1", title: "Remote Song", artist: "Unknown artist", durationMs: nil)
+        func connection(_ capabilities: [String]) -> PluginConnection {
+            PluginConnection(id: "i1", name: "Owned", capabilities: capabilities, health: .ok, revision: 4, checkedAt: nil)
+        }
+        let cover = connection(["search", "artwork"]).cover(for: result)
+        #expect(cover?.path == ["api", "v1", "plugins", "i1", "recording-artwork"])
+        #expect(cover?.query == [URLQueryItem(name: "revision", value: "4"), URLQueryItem(name: "recording", value: "p 1")])
+        #expect(connection(["search"]).cover(for: result) == nil)
+        #expect(result.knownArtist == nil)
+        #expect(PluginResult(id: "p2", title: "Song", artist: "Remote Band", durationMs: nil).knownArtist == "Remote Band")
+    }
+
     @Test func aPluginIsSearchedWithItsRevision() async throws {
         let fake = FakeServer(routes: ["POST /api/v1/plugins/i1/search": .json(200, #"{"items":[{"id":"p1","title":"Remote Song","artist":"Remote Band","duration_ms":200000}],"next_cursor":null}"#)])
         let found = try await plugins(fake).search("i1", revision: 2, query: "remote")

@@ -56,6 +56,7 @@ import kotlin.math.roundToInt
 fun Cover(
     path: List<String>,
     modifier: Modifier = Modifier,
+    query: List<QueryParam> = emptyList(),
     size: Dp? = null,
     radius: Dp = 6.dp,
     mark: String = "note",
@@ -69,12 +70,12 @@ fun Cover(
     val revisions by retries.revisions.collectAsState()
     val subject = remember(path) { ArtworkRetrieval.Subject.fromPath(path) }
     val revision = subject?.let { revisions[it] ?: 0 } ?: 0
-    var bitmap by remember(path, revision, sessionID) { mutableStateOf<Bitmap?>(null) }
+    var bitmap by remember(path, query, revision, sessionID) { mutableStateOf<Bitmap?>(null) }
 
-    LaunchedEffect(path, revision, sessionID, api, cache, retries) {
+    LaunchedEffect(path, query, revision, sessionID, api, cache, retries) {
         bitmap = null
         val currentApi = api ?: return@LaunchedEffect
-        val request = currentApi.request(path)
+        val request = currentApi.request(path, query)
         val cached = cache.image(request)
         if (cache.isRetired) return@LaunchedEffect
         bitmap = cached

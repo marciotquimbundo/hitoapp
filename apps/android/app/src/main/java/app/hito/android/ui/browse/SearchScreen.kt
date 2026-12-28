@@ -82,6 +82,7 @@ import app.hito.kit.library.Track
 import app.hito.kit.plugins.PluginConnection
 import app.hito.kit.plugins.PluginResult
 import app.hito.kit.plugins.Plugins
+import app.hito.kit.plugins.cover
 import java.text.Normalizer
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
@@ -790,7 +791,7 @@ fun SearchScreen(
 
                 items(remote, key = { "remote_${selectedPlugin.id}_${it.id}" }) { result ->
                     val detailParts = buildList {
-                        add(result.artist)
+                        result.knownArtist?.let { add(it) }
                         result.durationMs?.let { add(formatDurationClock(it)) }
                     }.joinToString(" · ")
 
@@ -802,13 +803,18 @@ fun SearchScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(HitoColors.Raised)
-                                .clearAndSetSemantics {}
-                        )
+                        val cover = selectedPlugin.cover(result)
+                        if (cover != null) {
+                            Cover(path = cover.path, query = cover.query, size = 44.dp)
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(HitoColors.Raised)
+                                    .clearAndSetSemantics {}
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = result.title,

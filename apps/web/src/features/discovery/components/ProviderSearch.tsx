@@ -8,6 +8,7 @@ import { useDiscovery } from "../hooks/useDiscovery";
 import { usePlayer } from "../../playback/components/PlaybackProvider";
 import DiscoverySearch from "./DiscoverySearch";
 import ProviderResults from "./ProviderResults";
+import { resultCovers } from "../api/resultCovers";
 import EmptyState from "../../../shared/ui/EmptyState";
 import SectionWarning from "../../../shared/ui/SectionWarning";
 import Button from "../../../shared/ui/Button";
@@ -135,6 +136,7 @@ export default function ProviderSearch({
               service={
                 service_names[selected.service_id] ?? selected.manifest.name
               }
+              cover={resultCovers(selected)}
               onSelect={(hit, intent) => void discovery.select(hit, intent)}
             />
           ) : discovery.pending ? (

@@ -309,10 +309,14 @@ struct SearchView: View {
             }
             ForEach(remote) { result in
                 HStack(spacing: 12) {
-                    ZStack { Theme.raised }.frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6)).accessibilityHidden(true)
+                    if let cover = plugin.cover(for: result) {
+                        Cover(path: cover.path, query: cover.query, size: 44)
+                    } else {
+                        ZStack { Theme.raised }.frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 6)).accessibilityHidden(true)
+                    }
                     VStack(alignment: .leading, spacing: 0) {
                         Text(result.title).font(Theme.bodyStrong).lineLimit(1)
-                        Text(([result.artist] + (result.durationMs.map { [Duration.milliseconds($0).clock] } ?? [])).joined(separator: " · ")).font(Theme.small).foregroundStyle(Theme.quiet).lineLimit(1)
+                        Text([result.knownArtist, result.durationMs.map { Duration.milliseconds($0).clock }].compactMap { $0 }.joined(separator: " · ")).font(Theme.small).foregroundStyle(Theme.quiet).lineLimit(1)
                     }
                     Spacer(minLength: 4)
                     if plugin.capabilities.contains("sources") {

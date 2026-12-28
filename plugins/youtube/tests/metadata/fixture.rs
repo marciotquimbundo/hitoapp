@@ -32,7 +32,7 @@ impl Fixture {
             .unwrap_or_else(|_| panic!("metadata executable setup failed"));
         let capture = Capture::default();
         let dispatch = capture.dispatch();
-        let service = Service::new(Config { executable });
+        let service = Service::new(Config { executable }).without_song_details();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .unwrap_or_else(|_| panic!("metadata listener setup failed"));

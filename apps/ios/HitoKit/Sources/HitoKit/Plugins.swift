@@ -61,6 +61,28 @@ public struct PluginResult: Decodable, Equatable, Identifiable, Sendable {
     }
 }
 
+public struct PluginCover: Equatable, Sendable {
+    public let path: [String]
+    public let query: [URLQueryItem]
+}
+
+extension PluginResult {
+    public var knownArtist: String? { SourceAttachment.artist(artist) }
+}
+
+extension PluginConnection {
+    public func cover(for result: PluginResult) -> PluginCover? {
+        guard capabilities.contains("artwork") else { return nil }
+        return PluginCover(
+            path: ["api", "v1", "plugins", id, "recording-artwork"],
+            query: [
+                URLQueryItem(name: "revision", value: String(revision)),
+                URLQueryItem(name: "recording", value: result.id),
+            ]
+        )
+    }
+}
+
 public enum PluginAccount: Equatable, Sendable {
     case notConnected, connected, needsSignInAgain
 }

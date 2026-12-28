@@ -12,14 +12,14 @@ use tower::ServiceExt;
 
 const SHELF: &str = "/api/v1/discover/featured";
 
-struct Setup {
+pub(super) struct Setup {
     _dir: tempfile::TempDir,
     hito: Services,
-    app: Router,
-    token: String,
+    pub(super) app: Router,
+    pub(super) token: String,
 }
 
-async fn start() -> Setup {
+pub(super) async fn start() -> Setup {
     let dir = tempfile::tempdir().unwrap();
     let music = dir.path().join("music");
     std::fs::create_dir(&music).unwrap();
@@ -34,7 +34,7 @@ async fn start() -> Setup {
     }
 }
 
-async fn connect(setup: &Setup, server: &FeaturedServer) -> PluginInstallation {
+pub(super) async fn connect(setup: &Setup, server: &FeaturedServer) -> PluginInstallation {
     let actor = setup
         .hito
         .identity
@@ -75,8 +75,20 @@ async fn artwork(
     query: &str,
     id: &str,
 ) -> (StatusCode, String, Vec<u8>) {
-    let mut request =
-        Request::builder().uri(format!("/api/v1/plugins/{id}/featured-artwork{query}"));
+    image(
+        app,
+        token,
+        &format!("/api/v1/plugins/{id}/featured-artwork{query}"),
+    )
+    .await
+}
+
+pub(super) async fn image(
+    app: &Router,
+    token: Option<&str>,
+    path: &str,
+) -> (StatusCode, String, Vec<u8>) {
+    let mut request = Request::builder().uri(path);
     if let Some(token) = token {
         request = request.header("authorization", format!("Bearer {token}"));
     }
