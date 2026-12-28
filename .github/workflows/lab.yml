@@ -1,0 +1,30 @@
+name: Similar songs phones compile
+on:
+  push:
+    branches: ["lab-final-fix"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: cd apps/android && chmod +x gradlew && ./gradlew --no-daemon :app:compileDebugKotlin :hitokit:compileTestKotlin
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - run: sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)" && xcodebuild -version
+      - uses: actions/checkout@v4
+      - name: Compile the kit and its tests
+        run: cd apps/ios/HitoKit && swift build --build-tests 2>&1 | grep -E "error:|Compiling|Build" | tail -20; exit ${PIPESTATUS[0]}
+        shell: bash
+      - name: Compile the app
+        run: xcodebuild -project apps/ios/Hito.xcodeproj -scheme Hito -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO build | grep -E "error:|BUILD" | sort -u; exit ${PIPESTATUS[0]}
+        shell: bash
