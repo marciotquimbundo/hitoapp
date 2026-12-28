@@ -41,7 +41,10 @@ function player(total = 1, repeat: "off" | "all" = "off") {
   };
 }
 
-afterEach(() => localStorage.clear());
+afterEach(() => {
+  localStorage.clear();
+  vi.useRealTimers();
+});
 
 test("library songs arrive at once and later batches wait for the queue to run low", async () => {
   const heard: string[][] = [];
@@ -100,6 +103,39 @@ test("service songs are saved one at a time and a failing one is passed over", a
   expect(await supply.next(signal)).toMatchObject([{ id: "one" }]);
   expect(saved).toEqual(["gone", "one"]);
   expect(await supply.next(signal)).toMatchObject([{ id: "two" }]);
+});
+
+test("a busy service is asked again for the same song instead of losing it", async () => {
+  vi.useFakeTimers();
+  const asked: string[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init: RequestInit) => {
+      if (path === RADIO)
+        return Response.json({
+          tracks: [],
+          service_tracks: [service("one"), service("two")],
+        });
+      const id = JSON.parse(init.body as string).provider_recording_id;
+      asked.push(id);
+      return asked.length <= 4
+        ? Response.json(
+            { error: "Busy", code: "provider_busy" },
+            { status: 409 },
+          )
+        : Response.json(track(id));
+    }),
+  );
+  const supply = similarSupply(
+    "alice",
+    track("seed"),
+    player().port,
+    () => true,
+  );
+  const next = supply.next(new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(12_000);
+  expect(await next).toMatchObject([{ id: "one" }]);
+  expect(asked).toEqual(["one", "one", "one", "one", "one"]);
 });
 
 test("turning the setting off ends the queue without another request", async () => {

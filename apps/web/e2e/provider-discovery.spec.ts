@@ -197,6 +197,13 @@ test("provider discovery saves, pages and plays privately with stale selection p
     );
     expect(changedAgain.status()).toBe(200);
     connection = (await changedAgain.json()).installation;
+    const me: Schema<"User"> = await (
+      await page.request.get("/api/v1/me")
+    ).json();
+    await page.evaluate(
+      (account) => localStorage.setItem(`hito:similar-songs:${account}`, "off"),
+      me.id,
+    );
     await page
       .getByRole("button", {
         name: `Play ${fixture.recording.title}`,

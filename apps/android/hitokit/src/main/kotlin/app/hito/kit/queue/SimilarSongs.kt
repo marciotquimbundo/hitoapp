@@ -5,6 +5,7 @@ import app.hito.kit.library.Track
 import app.hito.kit.playback.KeyValueStore
 import app.hito.kit.plugins.Plugins
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -49,6 +50,7 @@ class SimilarSongs(
 
     private suspend fun fromServices(): Track? {
         var failures = 0
+        var busy = 0
         while (services.isNotEmpty()) {
             val found = services.first()
             services = services.drop(1)
@@ -66,6 +68,12 @@ class SimilarSongs(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                if (error is HitoAPI.Problem.ProviderBusy && busy < BUSY_WAITS) {
+                    services = listOf(found) + services
+                    busy += 1
+                    delay(BUSY_WAIT_MS)
+                    continue
+                }
                 failures += 1
                 if (error is HitoAPI.Problem.SignedOut || error is HitoAPI.Problem.Locked || failures >= FAILURES_IN_A_ROW) {
                     throw error
@@ -83,6 +91,8 @@ class SimilarSongs(
         const val LOOKAHEAD: Int = 3
         private const val REMEMBERED = 400
         private const val FAILURES_IN_A_ROW = 3
+        private const val BUSY_WAITS = 10
+        private const val BUSY_WAIT_MS = 3_000L
 
         private fun key(account: String): String = "app.hito.similar-songs.$account"
 

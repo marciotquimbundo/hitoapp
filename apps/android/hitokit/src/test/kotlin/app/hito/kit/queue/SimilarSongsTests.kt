@@ -44,6 +44,23 @@ class SimilarSongsTests {
     }
 
     @Test
+    fun aBusyServiceIsAskedAgainForTheSameSong() = runTest {
+        val busy = FakeServer.Answer.Json(409, """{"error":"Busy","code":"provider_busy"}""")
+        val fake = FakeServer(
+            routes = mapOf(
+                "POST /api/v1/recordings/r1/radio" to FakeServer.Answer.Json(
+                    200,
+                    """{"tracks":[],"service_tracks":[{"installation_id":"p1","installation_revision":2,"provider_recording_id":"a"}]}"""
+                ),
+                "POST /api/v1/plugins/p1/recordings" to FakeServer.Answer.Sequence(
+                    listOf(busy, busy, busy, busy, FakeServer.Answer.Json(200, recording("s1")))
+                )
+            )
+        )
+        assertEquals(listOf("s1"), songs(fake).next().map { it.id })
+    }
+
+    @Test
     fun aServerWithoutSimilarSongsEndsTheQueueQuietly() = runTest {
         val fake = FakeServer(
             routes = mapOf(

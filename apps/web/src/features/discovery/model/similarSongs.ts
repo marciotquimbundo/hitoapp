@@ -1,14 +1,17 @@
 import type { Schema } from "../../../shared/schema";
+import { HttpError } from "../../../shared/http";
 import { log } from "../../../shared/log";
 import { pluginsApi } from "../../plugins/api/pluginsApi";
 import type { Player, QueueSupply, Track } from "../../playback/model";
-import { QueueStop } from "../../playback/QueueFeed";
+import { pause, QueueStop } from "../../playback/QueueFeed";
 import { upcomingBelow } from "../../playback/upcomingBelow";
 import { radioApi } from "../api/radioApi";
 
 const LOOKAHEAD = 3;
 const MAX_FAILURES_IN_A_ROW = 3;
 const REMEMBERED = 400;
+const BUSY_WAIT_MS = 3000;
+const MAX_BUSY_WAITS = 10;
 const SERVICES_FAILING =
   "Your services are not answering right now. Hito stopped adding similar songs.";
 
@@ -38,6 +41,7 @@ export function similarSupply(
   };
 
   async function fromServices(signal: AbortSignal): Promise<Track[]> {
+    let busy = 0;
     for (let failures = 0; services.length > 0; ) {
       const [next, ...rest] = services;
       try {
@@ -56,6 +60,15 @@ export function similarSupply(
           return keep([recording]);
       } catch (error) {
         if (signal.aborted) throw error;
+        if (
+          error instanceof HttpError &&
+          error.code === "provider_busy" &&
+          busy < MAX_BUSY_WAITS
+        ) {
+          busy++;
+          await pause(BUSY_WAIT_MS, signal);
+          continue;
+        }
         services = rest;
         failures++;
         log.debug("similar_songs.service_track_failed", { count: failures });

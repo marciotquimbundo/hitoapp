@@ -26,6 +26,16 @@ import Testing
         #expect(try await songs(fake).next().map(\.id) == ["s1"])
     }
 
+    @Test func aBusyServiceIsAskedAgainForTheSameSong() async throws {
+        let busy = FakeServer.Answer.json(409, #"{"error":"Busy","code":"provider_busy"}"#)
+        let fake = FakeServer(routes: [
+            "POST /api/v1/recordings/r1/radio": .json(200, #"{"tracks":[],"service_tracks":[{"installation_id":"p1","installation_revision":2,"provider_recording_id":"a"}]}"#),
+            "POST /api/v1/plugins/p1/recordings": .sequence([busy, busy, busy, busy, .json(200, recording("s1"))]),
+        ])
+        let songs = SimilarSongs(api: HitoAPI(address: address, token: "session-token-1", session: fake.session), seed: "r1", busyWait: .zero)
+        #expect(try await songs.next().map(\.id) == ["s1"])
+    }
+
     @Test func aServerWithoutSimilarSongsEndsTheQueueQuietly() async throws {
         let fake = FakeServer(routes: ["POST /api/v1/recordings/r1/radio": .json(404, #"{"error":"Not found"}"#)])
         #expect(try await songs(fake).next().isEmpty)

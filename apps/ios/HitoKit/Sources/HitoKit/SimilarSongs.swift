@@ -30,14 +30,17 @@ public actor SimilarSongs {
     public static let lookahead = 3
     static let remembered = 400
     static let failuresInARow = 3
+    static let busyWaits = 10
 
     private let api: HitoAPI
     private let seed: String
+    private let busyWait: Duration
     private var heard: [String]
     private var services: [ServiceTrack] = []
 
-    public init(api: HitoAPI, seed: String) {
+    public init(api: HitoAPI, seed: String, busyWait: Duration = .seconds(3)) {
         self.api = api
+        self.busyWait = busyWait
         self.seed = seed
         heard = [seed]
     }
@@ -60,6 +63,7 @@ public actor SimilarSongs {
 
     private func fromServices() async throws -> Track? {
         var failures = 0
+        var busy = 0
         while !services.isEmpty {
             let found = services.removeFirst()
             do {
@@ -70,6 +74,10 @@ public actor SimilarSongs {
                 return track
             } catch let problem as HitoAPI.Problem where problem == .signedOut || problem == .locked {
                 throw problem
+            } catch HitoAPI.Problem.providerBusy where busy < Self.busyWaits {
+                services.insert(found, at: 0)
+                busy += 1
+                try await Task.sleep(for: busyWait)
             } catch {
                 try Task.checkCancellation()
                 failures += 1
