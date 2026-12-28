@@ -260,6 +260,7 @@ fn metadata_routes(router: OpenApiRouter<Services>) -> OpenApiRouter<Services> {
         .routes(routes!(api::artist_review_queue::restore))
         .routes(routes!(api::artist_identity_groups::list))
         .routes(routes!(api::artist_identity_groups::radio))
+        .routes(routes!(api::recording_radio::start))
         .routes(routes!(api::artist_identity_groups::read))
         .routes(routes!(api::artist_identity_groups::changes))
         .routes(routes!(api::artist_identity_groups::split))

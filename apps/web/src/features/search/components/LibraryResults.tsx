@@ -8,6 +8,7 @@ import FallbackCover from "../../../shared/ui/FallbackCover";
 import { releaseCreditLabel } from "../../catalog/model/albumCredit";
 import type { ArtistHit } from "../model/artistHits";
 import { artistCounts } from "../../artists/model/artistCounts";
+import type { SimilarSongs } from "../../discovery/hooks/useSimilarSongs";
 import TrackResultRows from "./TrackResultRows";
 
 export function resultCount(shown: number, total: number): string {
@@ -64,6 +65,7 @@ export function TrackResults({
   query,
   playlists,
   mutate,
+  similar,
   onShowAll,
 }: {
   tracks: Schema<"Recording">[];
@@ -72,6 +74,7 @@ export function TrackResults({
   query: string;
   playlists: Schema<"Playlist">[];
   mutate: Mutate;
+  similar: SimilarSongs;
   onShowAll: () => void;
 }) {
   if (tracks.length === 0) return null;
@@ -93,6 +96,7 @@ export function TrackResults({
         tracks={shown.map((track) => ({ ...track, row_id: track.id }))}
         playlists={playlists}
         mutate={mutate}
+        similar={similar}
       />
       {beyond && <MoreInLibrary path="/library" query={query} label="tracks" />}
     </section>

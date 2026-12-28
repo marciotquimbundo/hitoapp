@@ -16,7 +16,7 @@ pub use provider::{
     ProviderCandidate, ProviderSearch, ProviderSourceReview, ResolveSource, SourcePreparationPhase,
     SourcePreparationReceipt, SourcePreparationStatus, SourceResolution, SourceResolutionOutcome,
 };
-pub(crate) use provider::{AudioPermit, CatalogAudio, CatalogTrack};
+pub(crate) use provider::{AudioPermit, CatalogAudio, CatalogTrack, ServiceTrack};
 pub(crate) use provider::{ExistingProviderMetadata, refresh_existing_provider_metadata};
 pub(crate) use provider::{ProviderMetadataOrigin, publish_provider_metadata};
 pub use readiness::SourceReadinessPreference;
@@ -24,7 +24,12 @@ pub(crate) mod release_availability;
 pub(crate) mod releases;
 pub(crate) mod search;
 mod selection;
+mod similar;
 pub(crate) use selection::{readable_recordings_on, recordings_on};
+pub(crate) use similar::{
+    audiobook_chapters_on, is_podcast_on, recently_heard_on, sample_genres_on,
+    sample_same_artist_on, seed_genres_on,
+};
 mod source_choice;
 pub(crate) use source_choice::push_source_choice;
 pub use source_choice::{

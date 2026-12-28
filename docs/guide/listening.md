@@ -21,6 +21,14 @@ The player sits at the bottom of every page. It has play and pause, previous, ne
 - **Open now playing** shows the large player.
 - **Open queue** shows the queue.
 
+## Keep playing after a song from Search
+
+When you play a song from Search, Hito keeps going with similar songs, so **Next** works right away and the music doesn't stop. It picks songs at random from the same genre, from similar artists and from the same artist, and spreads each artist out. Songs you heard in the last day come last. If your library has few that fit, Hito looks in your connected services, as long as **Search connected services** is on in **Settings → Privacy & lock**.
+
+- To stop after the song you picked, turn off **Keep playing similar songs** in **Settings → Playback**. A song from your library then plays the search results it came from. That choice is saved on each device, for your account.
+- Hito stops adding songs when you turn on **Repeat**, clear the queue or play something else.
+- Podcast episodes and audiobook chapters are never followed by similar songs.
+
 ## Add tracks to the queue
 
 Open the menu on any track row. On a phone, press and hold the row.

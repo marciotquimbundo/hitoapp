@@ -23,6 +23,7 @@ export type SettingId =
   | "plugin-services"
   | "playback-engine"
   | "streaming-quality"
+  | "similar-songs"
   | "source-preference"
   | "background-preparation"
   | "keep-played-tracks"
@@ -202,6 +203,12 @@ const ENTRIES: SettingEntry[] = [
     section: "playback",
     label: "Streaming quality",
     keywords: "audio bitrate original high data saver AAC browser bandwidth",
+  },
+  {
+    id: "similar-songs",
+    section: "playback",
+    label: "Keep playing similar songs",
+    keywords: "autoplay radio next random genre same artist after search queue",
   },
   {
     id: "source-preference",

@@ -2,6 +2,7 @@ import type { Schema } from "../../../shared/schema";
 import { useEffect, useRef, useState } from "react";
 
 import type { Player } from "../../playback/model";
+import type { SimilarSongs } from "../../discovery/hooks/useSimilarSongs";
 import { useDiscovery } from "../../discovery/hooks/useDiscovery";
 
 export function searchableConnections(
@@ -18,6 +19,7 @@ export function useProviderSearch(
   query: string,
   enabled: boolean,
   player: Pick<Player, "prepareSelection" | "addToQueue" | "playNext">,
+  similar?: SimilarSongs,
 ) {
   const providers = searchableConnections(connections);
   const [choice, setChoice] = useState<{ account: string; id: string } | null>(
@@ -29,7 +31,7 @@ export function useProviderSearch(
     ) ??
     providers[0] ??
     null;
-  const discovery = useDiscovery(account, selected, player);
+  const discovery = useDiscovery(account, selected, player, similar);
   const latestSearch = useRef(discovery.search);
   latestSearch.current = discovery.search;
   const hasProvider = selected !== null;

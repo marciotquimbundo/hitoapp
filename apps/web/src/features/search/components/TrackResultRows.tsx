@@ -23,6 +23,7 @@ import {
 import { usePlayTracks } from "../../playback/hooks/usePlayTracks";
 import type { TrackRow } from "../../playback/components/TrackTable";
 import { findAudioHref } from "../../recordings/model/trackTabs";
+import type { SimilarSongs } from "../../discovery/hooks/useSimilarSongs";
 import { RESULT_ROW } from "../hooks/useResultKeys";
 
 function Availability({ track }: { track: TrackRow }) {
@@ -45,13 +46,22 @@ export default function TrackResultRows({
   tracks,
   playlists,
   mutate,
+  similar,
 }: {
   tracks: TrackRow[];
   playlists: Schema<"Playlist">[];
   mutate: Mutate;
+  similar: SimilarSongs;
 }) {
   const player = usePlayer();
   const playTracks = usePlayTracks(tracks);
+  const play = (index: number) => {
+    const track = tracks[index];
+    const more = similar(track);
+    return more
+      ? player.playQueue([track], 0, track.playback_start, more)
+      : playTracks.playFrom(index, track.playback_start);
+  };
   const nowPlaying = useNowPlaying();
   return (
     <ul className="result-rows" aria-label="Tracks">
@@ -70,16 +80,14 @@ export default function TrackResultRows({
               event.preventDefault();
               if (event.metaKey || event.ctrlKey)
                 void player.addToQueue?.(track);
-              else void playTracks.playFrom(index, track.playback_start);
+              else void play(index);
             }}
           >
             <button
               type="button"
               className="result-row-cover"
               aria-label={`Play ${track.title}`}
-              onClick={() =>
-                void playTracks.playFrom(index, track.playback_start)
-              }
+              onClick={() => void play(index)}
             >
               <Artwork
                 release={track.release_id ?? undefined}
