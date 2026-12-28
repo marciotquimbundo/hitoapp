@@ -1,0 +1,26 @@
+name: Similar songs compile
+on:
+  push:
+    branches: ["lab-similar*"]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_BUILD_JOBS: "4"
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/compiler-cache
+      - run: docker compose --profile tools build rust
+      - run: docker compose --profile tools run --rm rust cargo fmt --all
+      - run: git diff > fmt.patch; wc -l fmt.patch
+      - run: docker compose --profile tools run --rm rust cargo clippy --locked -p hito-core -p hito-server --all-targets -- -D warnings
+      - run: docker compose --profile tools run --rm rust cargo run --locked --quiet -p hito-server --example export_contract > openapi.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: rust, path: "fmt.patch\nopenapi.json", retention-days: 3 }
